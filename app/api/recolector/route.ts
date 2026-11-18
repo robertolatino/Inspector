@@ -1,18 +1,19 @@
 import { NextResponse } from 'next/server';
+import { compararCodigos } from '@/lib/actividad/codigos';
+import { normalizarActividad } from '@/lib/actividad/normalizar';
 import { respuestaNdjson } from '@/lib/ndjson';
-import { recolectarCodigos } from '@/lib/publisher/recolector';
+import { listarActividadesPorCodigo } from '@/lib/publisher/api/actividades';
+import { ClienteApi } from '@/lib/publisher/api/cliente';
 import { leerSesion } from '@/lib/session';
 import type { ActividadRef } from '@/lib/types';
 
-// El scrape vive dentro de la petición: sin esto la plataforma la corta antes de terminar.
-export const maxDuration = 3600;
+export const maxDuration = 300;
 
 /**
- * Recolecta los códigos de actividad de un libro.
+ * Listado de las actividades de un código padre, para el Excel (GUID + código).
  *
- * La ruta solo valida la entrada y delega: el motor está en
- * `lib/publisher/recolector`. Ya no recibe credenciales ni `url_base` — la
- * sesión y la plataforma salen de la cookie sellada.
+ * Antes recorría la tabla del backoffice con un navegador, página a página;
+ * ahora son unas pocas peticiones a la API.
  */
 export async function POST(request: Request) {
   const sesion = await leerSesion();
@@ -22,19 +23,22 @@ export async function POST(request: Request) {
 
   const cuerpo = await request.json().catch(() => null);
   const codigoLibro = typeof cuerpo?.codigoLibro === 'string' ? cuerpo.codigoLibro.trim() : '';
-
   if (!codigoLibro) {
     return NextResponse.json({ error: 'Falta el código del libro.' }, { status: 400 });
   }
 
   return respuestaNdjson<ActividadRef[]>(request.signal, async (canal) => {
-    canal.exito(
-      await recolectarCodigos({
-        plataforma: sesion.plataforma,
-        storageState: sesion.storageState,
-        codigoLibro,
-        canal,
-      }),
-    );
+    canal.log(`Buscando las actividades de ${codigoLibro}...`);
+    const cliente = new ClienteApi(sesion.plataforma, sesion.token, request.signal);
+    const { actividades, descartadas } = await listarActividadesPorCodigo(cliente, codigoLibro, canal.log);
+    if (descartadas > 0) canal.log(`Se descartan ${descartadas} resultados que no empiezan por ${codigoLibro}.`);
+
+    const lista: ActividadRef[] = actividades
+      .map(normalizarActividad)
+      .sort((a, b) => compararCodigos(a.codigo, b.codigo))
+      .map((a) => ({ 'GUID/ERP': a.guid, Name: a.codigo }));
+
+    canal.log(`${lista.length} códigos listos.`);
+    canal.exito(lista);
   });
 }

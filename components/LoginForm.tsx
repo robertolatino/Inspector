@@ -20,20 +20,28 @@ export function LoginForm() {
   const [contrasena, setContrasena] = useState('');
   const [error, setError] = useState('');
   const [entrando, setEntrando] = useState(false);
+  // El backoffice solo permite una sesión por cuenta: si ya hay una abierta,
+  // se pregunta antes de cerrarla (igual que hace el propio backoffice).
+  const [sesionActiva, setSesionActiva] = useState(false);
 
-  const acceder = async () => {
+  const acceder = async (forzar = false) => {
     setEntrando(true);
     setError('');
+    setSesionActiva(false);
 
     try {
       const respuesta = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario, contrasena, plataforma }),
+        body: JSON.stringify({ usuario, contrasena, plataforma, forzar }),
       });
 
       if (!respuesta.ok) {
         const datos = await respuesta.json().catch(() => null);
+        if (respuesta.status === 409 && datos?.codigo === 'SESION_ACTIVA') {
+          setSesionActiva(true);
+          return;
+        }
         setError(datos?.error ?? 'No se pudo iniciar sesión.');
         return;
       }
@@ -67,6 +75,32 @@ export function LoginForm() {
         </p>
 
         <Aviso mensaje={error} />
+
+        {sesionActiva ? (
+          <div className="p-4 mb-6 bg-amber-50 text-amber-800 rounded-lg border border-amber-200 text-sm space-y-3">
+            <p className="font-medium">Ya tienes una sesión abierta con esta cuenta</p>
+            <p>
+              Por ejemplo, en el backoffice. Solo se permite una a la vez: si continúas, esa otra sesión se cerrará.
+              Al salir de Inspector podrás volver a entrar en el backoffice.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSesionActiva(false)}
+                className="px-3 py-1.5 rounded-md border border-amber-300 hover:bg-amber-100"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => acceder(true)}
+                className="px-3 py-1.5 rounded-md bg-amber-600 text-white hover:bg-amber-700"
+              >
+                Continuar y cerrar la otra sesión
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div className="space-y-4">
           <div>

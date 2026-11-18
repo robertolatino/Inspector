@@ -6,13 +6,15 @@ import { PLATAFORMAS } from '@/lib/plataformas';
 import type { PlataformaId } from '@/lib/types';
 import { AnalistaPlaceholder } from './AnalistaPlaceholder';
 import { ExtractorView } from './ExtractorView';
+import { LotesView } from './LotesView';
 import { RecolectorView } from './RecolectorView';
 
-type Vista = 'recolector' | 'extractor' | 'analista';
+type Vista = 'lotes' | 'excel' | 'recolector' | 'analista';
 
 const VISTAS: { id: Vista; etiqueta: string; titulo: string }[] = [
-  { id: 'recolector', etiqueta: 'Recolección', titulo: 'Búsqueda y Recolección de Códigos' },
-  { id: 'extractor', etiqueta: 'Extracción', titulo: 'Extracción de Enunciados' },
+  { id: 'lotes', etiqueta: 'Extracción por código', titulo: 'Extracción por código padre' },
+  { id: 'excel', etiqueta: 'Extracción desde Excel', titulo: 'Extracción desde un Excel de actividades' },
+  { id: 'recolector', etiqueta: 'Listado de códigos', titulo: 'Listado de códigos de un libro (Excel)' },
   { id: 'analista', etiqueta: 'Análisis IA (Próximamente)', titulo: 'Copiloto de Revisión Editorial' },
 ];
 
@@ -24,7 +26,7 @@ export function Dashboard({
   plataforma: PlataformaId;
 }) {
   const router = useRouter();
-  const [vista, setVista] = useState<Vista>('recolector');
+  const [vista, setVista] = useState<Vista>('lotes');
   const actual = VISTAS.find((v) => v.id === vista) ?? VISTAS[0];
 
   const salir = async () => {
@@ -91,8 +93,9 @@ export function Dashboard({
         </header>
 
         <div className="flex-1 overflow-auto p-8">
+          {vista === 'lotes' && <LotesView />}
+          {vista === 'excel' && <ExtractorView />}
           {vista === 'recolector' && <RecolectorView />}
-          {vista === 'extractor' && <ExtractorView plataforma={plataforma} />}
           {vista === 'analista' && <AnalistaPlaceholder />}
         </div>
       </main>

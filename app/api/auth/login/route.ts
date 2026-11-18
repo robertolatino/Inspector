@@ -1,24 +1,27 @@
 import { NextResponse } from 'next/server';
 import { esPlataformaId } from '@/lib/plataformas';
-import { autenticar, CredencialesInvalidasError } from '@/lib/publisher/login';
+import { iniciarSesion } from '@/lib/publisher/api/auth';
+import { CredencialesInvalidasError, SesionActivaError } from '@/lib/publisher/errores';
 import { guardarSesion, SesionDemasiadoGrandeError } from '@/lib/session';
 
-// El login abre un Chromium y espera al backoffice: necesita más que el margen por defecto.
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 /**
- * Valida las credenciales de verdad contra el publisher y sella la sesión.
+ * Valida las credenciales contra la API del publisher y sella la sesión.
  *
- * Antes el login era decorativo (`setIsLogged(true)` en el cliente) y las
- * credenciales viajaban en el cuerpo de cada petición de scraping. Ahora la
- * contraseña se usa una vez, aquí, y lo que se guarda es la sesión que devolvió
- * la plataforma.
+ * La contraseña se usa una vez, aquí; lo que se guarda es el token que
+ * devuelve la plataforma.
+ *
+ * Si la cuenta ya tiene una sesión abierta (el backoffice solo permite una),
+ * se responde 409 con `codigo: 'SESION_ACTIVA'` y el formulario pregunta si
+ * se quiere continuar; en ese caso repite la petición con `forzar: true`, que
+ * cierra la otra sesión.
  */
 export async function POST(request: Request) {
   const cuerpo = await request.json().catch(() => null);
-  const { usuario, contrasena, plataforma } = cuerpo ?? {};
+  const { usuario, contrasena, plataforma, forzar } = cuerpo ?? {};
 
-  if (typeof usuario !== 'string' || !usuario || typeof contrasena !== 'string' || !contrasena) {
+  if (typeof usuario !== 'string' || !usuario.trim() || typeof contrasena !== 'string' || !contrasena) {
     return NextResponse.json({ error: 'Falta el usuario o la contraseña.' }, { status: 400 });
   }
   if (!esPlataformaId(plataforma)) {
@@ -26,18 +29,22 @@ export async function POST(request: Request) {
   }
 
   try {
-    const storageState = await autenticar(plataforma, usuario, contrasena);
-    await guardarSesion({ usuario, plataforma, storageState });
-    return NextResponse.json({ usuario, plataforma });
+    const email = usuario.trim();
+    const { token, expira } = await iniciarSesion(plataforma, email, contrasena, forzar === true);
+    await guardarSesion({ usuario: email, plataforma, token, expira });
+    return NextResponse.json({ usuario: email, plataforma });
   } catch (e) {
+    if (e instanceof SesionActivaError) {
+      return NextResponse.json({ error: e.message, codigo: 'SESION_ACTIVA' }, { status: 409 });
+    }
     if (e instanceof CredencialesInvalidasError) {
       return NextResponse.json({ error: e.message }, { status: 401 });
     }
     if (e instanceof SesionDemasiadoGrandeError) {
-      // Las credenciales eran correctas: lo que falla es dónde guardar la sesión.
       return NextResponse.json({ error: e.message }, { status: 413 });
     }
-    // Fallo de la plataforma o del navegador, no del usuario.
+    // Fallo de la plataforma o de red, no del usuario.
+    console.error('[login]', e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'No se pudo iniciar sesión.' },
       { status: 502 },

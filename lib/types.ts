@@ -17,11 +17,6 @@ export interface ActividadRef {
   Name: string;
 }
 
-export interface EnunciadoExtraido {
-  codigo: string;
-  enunciadoHtml: string;
-}
-
 /**
  * Valida una fila de actividad. Lo usan tanto la lectura del Excel en el cliente
  * como la ruta del extractor: el servidor no se fía de lo que le llega.
@@ -38,59 +33,70 @@ export function esActividadRef(valor: unknown): valor is ActividadRef {
 }
 
 /**
- * `solo-enunciado` es el comportamiento de siempre. `completo` añade el tipo
- * de plantilla, una captura visual y el texto del ejercicio (ver
- * `ActividadCompleta`). `captura` es la versión ligera: solo la captura
- * visual, sin leer enunciado ni tipo (ver `ActividadCaptura`).
+ * `completo` (por defecto): tipo, metadatos, vista previa convertida a texto,
+ * solución e imágenes. `captura`: solo la captura visual de cada actividad.
  */
-export type ModoExtraccion = 'solo-enunciado' | 'completo' | 'captura';
+export type ModoExtraccion = 'completo' | 'captura';
 
-/** Captura de la vista previa en JPEG (base64, sin el prefijo data:) más sus
- * dimensiones reales, para no deformarla al incrustarla en el Word. Todo
- * `null` cuando no se pudo capturar. */
-export interface Captura {
-  capturaBase64: string | null;
-  capturaAncho: number | null;
-  capturaAlto: number | null;
+export interface OpcionesExtraccion {
+  modo: ModoExtraccion;
+  /** Incrustar las imágenes de las actividades en el Word (modo completo). */
+  incluirImagenes: boolean;
+  /** Añadir la vista previa como imagen, pintada con el motor de la plataforma (modo completo). */
+  capturaReal: boolean;
 }
 
-export interface ActividadCompleta extends Captura {
+export const OPCIONES_POR_DEFECTO: OpcionesExtraccion = {
+  modo: 'completo',
+  incluirImagenes: true,
+  capturaReal: true,
+};
+
+/** Lee las opciones que manda el cliente, con los valores por defecto para lo que falte. */
+export function leerOpciones(valor: unknown): OpcionesExtraccion {
+  const v = (valor && typeof valor === 'object' ? valor : {}) as Record<string, unknown>;
+  return {
+    modo: v.modo === 'captura' ? 'captura' : 'completo',
+    incluirImagenes: typeof v.incluirImagenes === 'boolean' ? v.incluirImagenes : OPCIONES_POR_DEFECTO.incluirImagenes,
+    capturaReal: typeof v.capturaReal === 'boolean' ? v.capturaReal : OPCIONES_POR_DEFECTO.capturaReal,
+  };
+}
+
+/** Resultado de un libro (un código padre) o de un Excel de actividades. */
+export interface ResultadoLibro {
   codigo: string;
-  /** Nombre legible del tipo de plantilla (p. ej. "Unir"). Ver `lib/publisher/tipoPlantilla.ts`. */
-  tipoPlantilla: string;
-  enunciadoHtml: string;
-  /**
-   * HTML de `[data-testid="questionBase"]`, ya saneado, tal cual aparece en el
-   * backoffice — sin interpretar por tipo de plantilla. Se prefiere el de
-   * "Soluciones" (no repite el enunciado y no viene desordenado); si la
-   * actividad no tiene panel de soluciones se usa el de la vista previa. null
-   * si no se pudo leer ninguno de los dos. En el Word se muestra sin rótulo
-   * propio, pegado al enunciado.
-   */
-  ejercicioHtml: string | null;
+  estado: 'ok' | 'vacio' | 'error';
+  /** Mensaje para el usuario si `estado` es `error`. */
+  error?: string;
+  actividades: number;
+  /** Nº de actividades por tipo ("Unir": 13...). */
+  porTipo: Record<string, number>;
+  /** Actividades vacías en el editor. */
+  vacias: number;
+  /** Actividades sin solución automática (corrección manual o sin definir). */
+  sinSolucion: number;
+  /** Word en base64. null si no hay nada que descargar. */
+  archivo: { nombre: string; base64: string } | null;
 }
 
-/** Análoga a `esActividadRef`, para lo que devuelve el modo `completo`. */
-export function esActividadCompleta(valor: unknown): valor is ActividadCompleta {
-  if (typeof valor !== 'object' || valor === null) return false;
-  const fila = valor as Record<string, unknown>;
-  return typeof fila.codigo === 'string' && typeof fila.enunciadoHtml === 'string';
-}
+/**
+ * Códigos que se mandan en cada petición del lote. No es un límite para el
+ * usuario: si pega más, la interfaz los reparte en tandas sucesivas. Existe
+ * porque cada petición puede durar como mucho una hora (`maxDuration` y el
+ * timeout de Cloud Run).
+ */
+export const CODIGOS_POR_TANDA = 50;
 
-/** Lo que devuelve el modo `captura`: nada más que el código y la imagen. */
-export interface ActividadCaptura extends Captura {
-  codigo: string;
-}
-
-/** Análoga a `esActividadRef`, para lo que devuelve el modo `captura`. */
-export function esActividadCaptura(valor: unknown): valor is ActividadCaptura {
-  if (typeof valor !== 'object' || valor === null) return false;
-  const fila = valor as Record<string, unknown>;
-  return typeof fila.codigo === 'string';
+/** Fin de una tanda del lote. `pendientes`: códigos que no dio tiempo a empezar y hay que reenviar. */
+export interface FinTanda {
+  procesados: number;
+  correctos: number;
+  pendientes: string[];
 }
 
 /** Protocolo del stream NDJSON: una línea de JSON por mensaje. */
-export type MensajeStream<T> =
+export type MensajeStream<T, P = never> =
   | { type: 'log'; message: string }
+  | { type: 'parcial'; data: P }
   | { type: 'success'; data: T }
   | { type: 'error'; error: string };

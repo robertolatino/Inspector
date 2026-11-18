@@ -52,31 +52,25 @@ function partir(texto: string): string[] {
 }
 
 /**
- * Escribe la sesión repartida en cookies numeradas: el `storageState` del
- * publisher puede pasar del límite de 4 KB de una sola cookie.
+ * Escribe la sesión repartida en cookies numeradas. Con el token cabe de sobra
+ * en un trozo; el reparto se conserva por si algún día crece.
+ *
+ * La cookie dura lo que el token, con un máximo de `DURACION_SEGUNDOS`.
  */
 export async function guardarSesion(sesion: Sesion): Promise<void> {
   const sellado = sellar(sesion);
 
-  // Diagnóstico: el tamaño del storageState depende de la plataforma y es el dato
-  // que decide si este diseño sin estado en servidor es viable.
-  console.info(
-    '[sesion] storageState=%d B, sellado=%d B, trozos=%d',
-    sesion.storageState.length,
-    sellado.length,
-    Math.ceil(sellado.length / MAX_BYTES_TROZO),
-  );
-
   const trozos = partir(sellado);
   if (trozos.length > MAX_TROZOS) throw new SesionDemasiadoGrandeError(sellado.length);
 
+  const restante = sesion.expira ? Math.floor((sesion.expira - Date.now()) / 1000) : DURACION_SEGUNDOS;
   const store = await cookies();
   const opciones = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict' as const,
     path: '/',
-    maxAge: DURACION_SEGUNDOS,
+    maxAge: Math.max(60, Math.min(DURACION_SEGUNDOS, restante)),
   };
 
   for (let i = 0; i < MAX_TROZOS; i++) {

@@ -26,8 +26,8 @@ RUN npm run build
 # --- 3. Ejecución ----------------------------------------------------------
 # La imagen oficial de Playwright ya trae Chromium y todas sus librerías del
 # sistema, así que no hace falta `playwright install --with-deps`. El tag debe
-# coincidir con la versión del paquete playwright del lockfile (1.61.0).
-FROM mcr.microsoft.com/playwright:v1.61.0-noble AS runner
+# coincidir con la versión del paquete playwright del lockfile (1.65.0).
+FROM mcr.microsoft.com/playwright:v1.65.0-noble AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production \

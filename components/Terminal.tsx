@@ -2,8 +2,11 @@
 
 import { useEffect, useRef } from 'react';
 
-/** Terminal de progreso con auto-scroll. Antes estaba duplicada en las dos vistas. */
-export function Terminal({ logs }: { logs: string[] }) {
+/**
+ * Terminal de progreso con auto-scroll. Antes estaba duplicada en las vistas.
+ * `activa = false` la deja como registro de la última ejecución (sin cursor).
+ */
+export function Terminal({ logs, activa = true }: { logs: string[]; activa?: boolean }) {
   const contenedor = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,7 +25,7 @@ export function Terminal({ logs }: { logs: string[] }) {
             {log}
           </div>
         ))}
-        <div className="animate-pulse opacity-70 mt-2">_</div>
+        {activa ? <div className="animate-pulse opacity-70 mt-2">_</div> : null}
       </div>
     </div>
   );

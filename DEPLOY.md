@@ -14,7 +14,7 @@ Lo que sigue es la parte que **no** está en el código y hay que configurar a m
 | Variable | Obligatoria | Qué hace |
 | --- | --- | --- |
 | `SESSION_SECRET` | **Sí** | Clave con la que se sella la cookie de sesión (AES-256-GCM). Mínimo 32 caracteres. Si falta, la app falla al leer o escribir sesiones en lugar de degradar en silencio. |
-| `EXTRACTOR_CONCURRENCIA` | No (4) | Pestañas en paralelo durante la extracción. Subirlo acelera, pero cada pestaña consume RAM. |
+| `EXTRACTOR_CONCURRENCIA` | No (4) | Pestañas en paralelo al pintar las **vistas previas** (el resto de la extracción va por la API y no usa navegador). Subirlo acelera, pero cada pestaña consume RAM. |
 | `PORT` | No (8080) | Ya lo fija el Dockerfile; Cloud Run lo inyecta. |
 
 Genera el secreto y guárdalo en **Secret Manager**, nunca como variable en claro:
@@ -42,7 +42,9 @@ Para desarrollo local, crea un `.env.local` a partir de [`.env.example`](.env.ex
 
 ## 2. Ajustes de Cloud Run
 
-Cada petición de scraping abre su propio Chromium, y de eso se derivan casi
+Los datos salen de la API del publisher y no necesitan navegador; pero las
+**vistas previas** (activadas por defecto) abren un Chromium por petición con
+varias pestañas que cargan el motor de la plataforma, y de eso se derivan casi
 todos los ajustes:
 
 | Ajuste | Valor | Por qué |
@@ -95,14 +97,10 @@ el servicio.
 
 ## 4. Antes de desplegar: `headless`
 
-[`lib/publisher/navegador.ts`](lib/publisher/navegador.ts) lanza Chromium con
-`headless: false`, que es útil en local para ver lo que hace el robot pero **no
-funciona en Cloud Run**: no hay display. Antes de desplegar tiene que estar en
-`headless: true`, o mejor condicionado por entorno:
-
-```ts
-headless: !process.env.PLAYWRIGHT_HEADFUL,
-```
+[`lib/publisher/navegador.ts`](lib/publisher/navegador.ts) lanza Chromium sin
+ventana salvo que exista la variable `PLAYWRIGHT_HEADFUL` (útil en local para
+ver cómo se pintan las vistas previas). **No la definas en Cloud Run**: no hay
+display.
 
 ---
 

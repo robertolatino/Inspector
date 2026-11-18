@@ -10,16 +10,30 @@ import type { PlataformaId } from './types';
  * ejecutar y testear fuera del framework. `session.ts` se queda con el acceso a
  * las cookies, que sí depende del contexto de la petición.
  *
- * Lo que se sella **no es la contraseña** sino el `storageState` de Playwright,
- * es decir las cookies de sesión que el publisher entregó al hacer login. Así la
- * contraseña solo existe durante la petición de login y, además, cada scrape
- * arranca ya autenticado en lugar de repetir el login.
+ * Lo que se sella **no es la contraseña** sino el token (JWT) que el publisher
+ * entregó al hacer login. Así la contraseña solo existe durante la petición de
+ * login y cada extracción llama a la API ya autenticada.
  */
 export interface Sesion {
   usuario: string;
   plataforma: PlataformaId;
-  /** `storageState` de Playwright serializado como JSON. */
-  storageState: string;
+  /** Token de la API del publisher (cabecera `Authorization`). */
+  token: string;
+  /** Caducidad del token (ms desde epoch), si se conoce. */
+  expira: number | null;
+}
+
+/** Comprueba la forma de una sesión abierta: una cookie antigua (con `storageState`) no vale. */
+export function esSesionValida(valor: unknown, ahora = Date.now()): valor is Sesion {
+  if (!valor || typeof valor !== 'object') return false;
+  const s = valor as Record<string, unknown>;
+  return (
+    typeof s.usuario === 'string' &&
+    typeof s.plataforma === 'string' &&
+    typeof s.token === 'string' &&
+    s.token.length > 0 &&
+    (s.expira === null || (typeof s.expira === 'number' && s.expira > ahora))
+  );
 }
 
 /** Tamaño del IV de GCM y de su etiqueta de autenticación, en bytes. */
@@ -42,7 +56,7 @@ function clave(): Buffer {
 export function sellar(sesion: Sesion): string {
   const iv = randomBytes(BYTES_IV);
   const cipher = createCipheriv('aes-256-gcm', clave(), iv);
-  // El storageState es JSON repetitivo y comprime muy bien: menos trozos de cookie.
+  // Comprimir apenas cuesta y mantiene la cookie pequeña.
   const plano = gzipSync(Buffer.from(JSON.stringify(sesion), 'utf8'));
   const cifrado = Buffer.concat([cipher.update(plano), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), cifrado]).toString('base64url');
@@ -64,7 +78,8 @@ export function abrir(sellado: string): Sesion | null {
       decipher.update(bruto.subarray(BYTES_IV + BYTES_TAG)),
       decipher.final(),
     ]);
-    return JSON.parse(gunzipSync(plano).toString('utf8')) as Sesion;
+    const sesion: unknown = JSON.parse(gunzipSync(plano).toString('utf8'));
+    return esSesionValida(sesion) ? sesion : null;
   } catch {
     return null;
   }

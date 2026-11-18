@@ -1,11 +1,13 @@
 import type { MensajeStream } from './types';
 
 /**
- * Canal de progreso hacia el cliente. Lo reciben los motores de scraping para
- * emitir logs sin saber nada de streams ni de HTTP.
+ * Canal de progreso hacia el cliente. Lo reciben los motores de extracción
+ * para emitir logs sin saber nada de streams ni de HTTP.
  */
-export interface CanalNdjson<T> {
+export interface CanalNdjson<T, P = never> {
   log(mensaje: string): void;
+  /** Resultado intermedio (p. ej. un libro terminado dentro de un lote). */
+  parcial(data: P): void;
   exito(data: T): void;
   error(mensaje: string): void;
   /** true si el cliente se fue: los bucles largos deben consultarlo y parar. */
@@ -21,9 +23,9 @@ export interface CanalNdjson<T> {
  * a un abort (`enqueue` lanzaría y taparía el error real) y convertir cualquier
  * excepción en un mensaje de error legible en lugar de un stream cortado.
  */
-export function respuestaNdjson<T>(
+export function respuestaNdjson<T, P = never>(
   signal: AbortSignal,
-  trabajo: (canal: CanalNdjson<T>) => Promise<void>,
+  trabajo: (canal: CanalNdjson<T, P>) => Promise<void>,
 ): Response {
   const encoder = new TextEncoder();
 
@@ -31,7 +33,7 @@ export function respuestaNdjson<T>(
     async start(controller) {
       let cerrado = false;
 
-      const enviar = (mensaje: MensajeStream<T>) => {
+      const enviar = (mensaje: MensajeStream<T, P>) => {
         if (cerrado || signal.aborted) return;
         try {
           controller.enqueue(encoder.encode(JSON.stringify(mensaje) + '\n'));
@@ -40,8 +42,9 @@ export function respuestaNdjson<T>(
         }
       };
 
-      const canal: CanalNdjson<T> = {
+      const canal: CanalNdjson<T, P> = {
         log: (mensaje) => enviar({ type: 'log', message: mensaje }),
+        parcial: (data) => enviar({ type: 'parcial', data }),
         exito: (data) => enviar({ type: 'success', data }),
         error: (mensaje) => enviar({ type: 'error', error: mensaje }),
         cancelado: () => signal.aborted,

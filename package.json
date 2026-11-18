@@ -13,10 +13,12 @@
     "cheerio": "^1.2.0",
     "docx": "^9.7.1",
     "domhandler": "^5.0.3",
-    "next": "^16.3.2",
+    "fflate": "^0.8.3",
+    "next": "^16.4.5",
     "playwright": "^1.61.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "sharp": "^0.35.5",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
@@ -25,7 +27,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.3.2",
+    "eslint-config-next": "^16.4.5",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

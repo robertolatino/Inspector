@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { abrir, sellar } from '../lib/sello.ts';
+import { abrir, esSesionValida, sellar } from '../lib/sello.ts';
 
 process.env.SESSION_SECRET = 'secreto-de-prueba-con-mas-de-32-caracteres';
 
 const SESION = {
   usuario: 'alguien@edelvives.es',
   plataforma: 'EPD' as const,
-  storageState: JSON.stringify({ cookies: [{ name: 'sid', value: 'abc' }], origins: [] }),
+  token: 'eyJhbGciOiJIUzI1NiJ9.eyJzaWQiOiJhYmMifQ.firma',
+  expira: Date.now() + 60 * 60 * 1000,
 };
 
 test('lo sellado se puede volver a abrir intacto', () => {
@@ -19,7 +20,21 @@ test('el sello no expone el contenido en claro', () => {
   const sellado = sellar(SESION);
 
   assert.equal(sellado.includes('edelvives'), false);
-  assert.equal(sellado.includes('sid'), false);
+  assert.equal(sellado.includes('eyJ'), false);
+});
+
+test('un token caducado no abre sesión', () => {
+  assert.equal(abrir(sellar({ ...SESION, expira: Date.now() - 1000 })), null);
+});
+
+test('una cookie del formato anterior (storageState, sin token) no abre sesión', () => {
+  const antigua = { usuario: 'a@b.es', plataforma: 'EPD', storageState: '{}' };
+  assert.equal(esSesionValida(antigua), false);
+  assert.equal(abrir(sellar(antigua as never)), null);
+});
+
+test('un token sin caducidad conocida sí vale', () => {
+  assert.equal(esSesionValida({ ...SESION, expira: null }), true);
 });
 
 test('dos sellos de la misma sesión son distintos', () => {

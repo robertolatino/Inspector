@@ -6,27 +6,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Inspector is Edelvives' internal tool for editorial review of digital content. It drives a headless
-Playwright browser against the **publisher** backoffice (Edelvives Digital Plus or ByME Digital), using
-the logged-in user's own credentials, to collect activity codes (→ Excel) and extract their HTML
-statements (→ Word). Comments, identifiers, and commit messages in this repo are in Spanish; match that
-convention when editing existing files.
+Inspector is Edelvives' internal tool for editorial review of digital content. It reads activities from
+the **publisher** backoffice (Edelvives Digital Plus or ByME Digital) through the backoffice's own REST
+API, using the logged-in user's own credentials, and produces editable Word documents (one per parent book
+code, downloadable one by one or as a ZIP) with each activity's type, metadata, preview converted to text,
+solution and images. A headless Playwright browser is only used to render the preview images, with the
+platform's own activity renderer loaded from its public page (no backoffice session involved).
+Comments, identifiers, and commit messages in this repo are in Spanish; match that convention when editing
+existing files.
 
 ## Commands
 
 ```bash
 npm install
-npx playwright install chromium   # one-time, needed for scraping to work at all
+npx playwright install chromium   # one-time, needed for the preview images
+PLAYWRIGHT_HEADFUL=1 npm run dev  # same, but showing the Chromium window (local debugging only)
 npm run dev                       # dev server, http://localhost:3000
 npm run build                     # production build (output: 'standalone')
 npm run lint                      # ESLint
 npm test                          # tests/**/*.test.ts via `node --test`
-node --test tests/sello.test.ts   # run a single test file
+node --test tests/vista.test.ts   # run a single test file
 ```
 
 Requires Node ≥ 20.9 to run the app; tests require Node ≥ 22 because they run TypeScript directly via
-`node --test` with no transpiler step (see `tsconfig.json`'s `allowImportingTsExtensions`; test imports
-use explicit `.ts` extensions). `tests/package.json` sets `"type": "module"` for that directory.
+`node --test` with no transpiler step (see `tsconfig.json`'s `allowImportingTsExtensions`). Modules that
+tests import (everything in `lib/actividad/`, `lib/sello.ts`, `lib/lectorLineas.ts`) must use explicit
+`.ts` extensions in their *relative runtime* imports and only erasable TypeScript syntax (no enums, no
+constructor parameter properties). `tests/package.json` sets `"type": "module"` for that directory.
 
 `xlsx` is installed from `cdn.sheetjs.com`, not npm — the npm-published 0.18.5 has unfixed
 vulnerabilities. `npm install` needs network access to that host.
@@ -38,74 +44,113 @@ A required `.env.local` (copy from `.env.example`) needs `SESSION_SECRET` (≥32
 
 **Request flow:** `app/page.tsx` is a Server Component that calls `leerSesion()` and renders either
 `LoginForm` or `Dashboard` — the panel never reaches the browser without a valid session cookie. API
-routes are thin: they validate input, read the session, and delegate to an engine in `lib/publisher/`.
-`proxy.ts` (Next 16 renamed `middleware` → `proxy`) only does a cheap check for cookie *presence* to
-redirect early — it is explicitly **not** the security boundary; real verification happens in each route
-via `leerSesion()`, which returns `null` on a tampered cookie.
+routes are thin: they validate input, read the session, and delegate to `lib/extraccion.ts` /
+`lib/publisher/`. `proxy.ts` (Next 16 renamed `middleware` → `proxy`) only does a cheap check for cookie
+*presence* to redirect early — it is explicitly **not** the security boundary; real verification happens
+in each route via `leerSesion()`, which returns `null` on a tampered, expired or old-format cookie.
 
-**Session, not password.** Login (`app/api/auth/login`) validates credentials for real against the
-publisher, once, then discards the password. What's persisted is the platform's Playwright
-`storageState`, sealed into an `httpOnly` cookie (AES-256-GCM in `lib/sello.ts`, deliberately
-Next-independent and unit-tested; `lib/session.ts` layers the Next `cookies()` API and cookie-chunking on
-top). Every subsequent scrape opens a browser context already authenticated from that `storageState`
-instead of logging in again.
+**Publisher API, not scraping.** The backoffice is a React SPA (OneClick's "Lemonade/Tangerine") over a
+REST API at `https://<domain>/api/` (derived like the SPA does: drop the `publisher.` subdomain; see
+`urlApi` in `lib/plataformas.ts`). Auth is `Authorization: <jwt>` with **no** "Bearer" prefix.
+`lib/publisher/api/cliente.ts` is GET-only on purpose: Inspector never writes to the publisher. Any 401/403
+becomes `SesionCaducadaError` (the SPA treats every 403 as a dead session too). Key endpoints:
+`cms/contents?search=…&type[]=CTTY_14&pageSize=…&offset=…` (list — **already includes each activity's
+full question JSON in `data`**, solution included), `cms/contents/{guid}` (detail, for Excel input by
+GUID). The list's `total` is unreliable: paginate until a short page. `search` is a substring match, so
+results are filtered by prefix of `erp_id` **or** `name` (`lib/actividad/codigos.ts`): some books keep the
+code in `name`, others keep a title there and the code in `erp_id`.
 
-**Why the session is trimmed (`lib/publisher/estadoSesion.ts`).** The raw `storageState` from the
-publisher can be too large for cookies — Node rejects request headers over ~16 KB (431), and browsers
-resend all cookies on every request; `lib/session.ts` splits the sealed session across up to 3 chunked
-cookies (~3500 B each) and throws `SesionDemasiadoGrandeError` if it still doesn't fit. `estadoSesion.ts`
-strips the `storageState` down to cookies plus `localStorage` keys that look session-related, then
-**validates the trimmed state actually works** by opening a fresh browser context with it before
-accepting it — if the trim doesn't authenticate, the *full* state is returned instead (and session
-storage will then reject it with a clear error), rather than silently saving a session that would break
-mid-extraction. If the publisher ever renames its session key, this is the file to fix, and
-`PATRON_CLAVE_SESION` is the pattern to widen.
+**One session per account.** The platform allows a single active session per user. Login
+(`lib/publisher/api/auth.ts`) fails with `ACTIVE_SESSION_EXISTS` if the user has the backoffice open; the
+login form then asks and retries with `force_login`, which closes the other session. Logout calls the
+platform's `logout` so the user can go back to the backoffice cleanly. A login elsewhere revokes
+Inspector's token (`SESSION_REVOKED`).
 
-**Publisher selectors are centralized.** `lib/publisher/selectores.ts` holds every CSS/DOM selector used
-to drive the backoffice. When scraping starts failing after a publisher UI change, this should be the
-only file that needs touching.
+**Session, not password.** Login validates credentials against the API once, then discards the password.
+What's persisted is the JWT (~0.5 KB) plus its expiry, sealed into an `httpOnly` cookie (AES-256-GCM in
+`lib/sello.ts`, deliberately Next-independent and unit-tested; `lib/session.ts` layers the Next
+`cookies()` API and cookie-chunking on top; the cookie never outlives the token).
 
-**Streaming progress (NDJSON).** Long scrapes stream progress to the client as newline-delimited JSON.
-`lib/ndjson.ts`'s `respuestaNdjson()` wraps a route handler's work in a `CanalNdjson` (log/exito/error/
-cancelado) and centralizes stream lifecycle (closing on `finally`, swallowing post-abort enqueues,
-turning thrown exceptions into an `error` message). `hooks/useNdjsonStream.ts` is the single client-side
-reader — it exists because there used to be two independent copies of this parsing loop and only one
-correctly buffered a JSON line split across network chunks; use it for any new streaming view rather than
-writing another reader.
+**Activity model and conversion (`lib/actividad/`, pure and unit-tested).** `normalizar.ts` turns an API
+item into an `Actividad`: the question JSON comes in three shapes (flat; nested under `data` with
+`editorType`/`editorSubtype`; nested without a top-level `type`), and some activities are empty
+(`data: null`) — they're kept and marked, never dropped. The type comes from
+`editorType.editorSubtype`, which matches the `name` in `catalogo.ts` (a copy of
+`cms/questions-types`, 28 `QT_n` types). `vista.ts` converts each question type into the preview "as the
+student sees it, as text" plus a separate solution, via an intermediate node tree (`nodos.ts`) that is
+rendered both to Word (`lib/docx/documento.ts`) and to plain text (`texto.ts`, used by tests). Each piece
+is rendered once from the JSON — that's what removed the duplicated words the old DOM scraping produced.
+Unknown types fall back to dumping their text with a warning. `html.ts` replaces the old
+`sanear`/`parseEnunciado` pair: it never produces HTML, only nodes, and handles images, tables,
+audio/video markers and `{{response}}` gaps.
 
-**Cancellation** is just `AbortController.abort()` client-side; the server detects the aborted
-`request.signal` and closes its Chromium instance (`lib/publisher/navegador.ts`'s `conNavegador()`
-guarantees the browser closes in a `finally`, even on unhandled exceptions — an earlier bug left orphaned
-Chromium processes eating ~200-300 MB each until the container OOM'd).
+**Preview images: the platform's own renderer, not the backoffice.** `lib/publisher/capturas.ts` opens
+the *public* publisher login page (no session needed) in headless Chromium, which loads the whole SPA
+bundle; it then grabs webpack's `require` via `webpackChunktangerine_backoffice.push(...)`, finds the
+"Lemonade" activity renderer by the text `useLemonadeQuestion:()=>` (module ids change per build, export
+names don't), plus React/react-dom, and renders each activity from the JSON we already have —
+`useLemonadeQuestion({ data })` → `<Lemonade><Question/></Lemonade>`, wrapping old-format questions like
+the backoffice's own `Z1` does. Batches of 10 per tab, 4 tabs, wait for "rendered + images loaded + height
+stable", then scroll-and-clip JPEG screenshots (measured fastest; `locator.screenshot` and `fullPage` were
+slower). ~30 s for a 736-activity book. Do **not** go back to navigating the backoffice: the platform
+allows one session per account and the SPA requires a full `user` object, not just the token. The in-page
+code is a string (`SCRIPT_MOTOR`) so Next's compiler can't inject helpers into it. `MotorVistaPrevia` is
+created once per request (`conMotorVistaPrevia`) and shared by every book in a batch; if it can't start,
+"Toda la información" still produces the Word without preview images. `lib/publisher/selectores.ts` holds
+the few platform details this depends on.
 
-**Client-side persistence.** `hooks/useEstadoPersistido.ts` mirrors state into `sessionStorage` via
-`useSyncExternalStore` (not an effect, to avoid hydration mismatches) so results survive an accidental
-tab reload. Results/extraction state that should survive a reload belongs here.
+**Activity images.** In "Toda la información" mode, `lib/docx/imagenes.ts` also downloads the activity's
+own images (public S3; host allow-list; retries), resizes them to JPEG with `sharp`, and for "Completar
+imagen" / "Selecciona para descubrir" draws the numbered gaps/zones on top so the text solution ("[1]
+els") can be matched to the picture. Previews and images run in parallel.
 
-**Extraction pipeline:** `lib/html/sanear.ts` (whitelist-sanitize platform HTML before display) →
-`lib/html/parseEnunciado.ts` (pure HTML → block AST, unit-tested) → `lib/html/aDocx.ts` (blocks → Word
-paragraphs via `docx`). Images in statements can't be reproduced and become `[IMAGEN]`; inaccessible or
-missing statements are marked inline (`[SIN ENUNCIADO EN EL EDITOR]`, `[ERROR DE NAVEGACIÓN]`) rather than
-silently dropped, so a partial extraction is still auditable.
+**Streaming progress (NDJSON).** Long extractions stream progress as newline-delimited JSON.
+`lib/ndjson.ts`'s `respuestaNdjson()` wraps a route handler's work in a `CanalNdjson` (log/parcial/exito/
+error/cancelado) and centralizes stream lifecycle (closing on `finally`, swallowing post-abort enqueues,
+turning thrown exceptions into an `error` message). Batches (`app/api/lote`) send each finished book as a
+`parcial` message with its Word in base64, so lines can be several MB: `lib/lectorLineas.ts` only scans
+the new chunk for `\n` (re-splitting the whole buffer was quadratic). `hooks/useNdjsonStream.ts` is the
+single client-side reader — use it for any new streaming view rather than writing another reader.
+
+**Batches have no user-facing limit.** `components/LotesView.tsx` splits the codes into tandas of
+`CODIGOS_POR_TANDA` (50, `lib/types.ts`) and sends one request per tanda, because a request can last at
+most one hour (`maxDuration` / Cloud Run timeout). The server also stops starting new books after a time
+budget (`PRESUPUESTO_MS` in `app/api/lote/route.ts`) and returns the rest as `pendientes`, which the client
+puts at the front of the next tanda (`lib/tandas.ts`, unit-tested). Interrupted batches keep their Words
+and offer to resume the pending codes. The preview engine recycles its tabs every `RECICLAR_CADA`
+activities so long batches don't grow Chromium's memory.
+
+**Cancellation** is just `AbortController.abort()` client-side; the server sees the aborted
+`request.signal` (passed to API fetches) and stops; `lib/publisher/navegador.ts`'s `conNavegador()`
+guarantees Chromium closes in a `finally` (an earlier bug left orphaned Chromium processes eating
+~200-300 MB each until the container OOM'd).
+
+**Client-side persistence.** Small state goes to `sessionStorage` via `hooks/useEstadoPersistido.ts`.
+Generated Word files go to IndexedDB via `hooks/useLibrosGuardados.ts` (they're too big for
+`sessionStorage`), one record per book (key `[list, order]`) so adding a book never rewrites the others.
+Both use `useSyncExternalStore`, not effects, to avoid hydration mismatches. The ZIP is built client-side
+and streamed one book at a time (`lib/cliente/archivos.ts`, `fflate` `Zip` + `ZipPassThrough`, no
+recompression since `.docx` is already compressed); above ~400 MB it is written straight to disk with
+`showSaveFilePicker` when available, which must be the first `await` after the click.
 
 **Platform catalog** (`lib/plataformas.ts`): the client only ever sends a `PlataformaId` (`'EPD' |
-'BYME'`); the server resolves the base URL. Never let the client supply a base URL directly — that
-previously turned the container into an arbitrary navigation proxy.
+'BYME'`); the server resolves every URL. Never let the client supply a URL directly — that previously
+turned the container into an arbitrary navigation proxy. ByME's API URL follows the same scheme but is
+unverified.
 
-**Data contracts** live in `lib/types.ts` (`ActividadRef`, `EnunciadoExtraido`, `MensajeStream`), shared
-between client and server so a shape change is a type error, not a runtime surprise. `esActividadRef` is
-the runtime guard used both client-side (reading the uploaded Excel) and server-side (the extractor route
-does not trust what it's sent) — extra columns from a Tangerine export (`Position`, `Type`, `Page`, etc.)
-are filtered out here.
+**Data contracts** live in `lib/types.ts` (`ActividadRef`, `OpcionesExtraccion`, `ResultadoLibro`,
+`MensajeStream`), shared between client and server so a shape change is a type error, not a runtime
+surprise. `esActividadRef` is the runtime guard used both client-side (reading the uploaded Excel) and
+server-side — extra columns from a Tangerine export (`Position`, `Type`, `Page`, etc.) are filtered out.
+Excel input keeps the Excel's order; code input is sorted naturally by code.
 
 ## Deployment
 
 Runs on Cloud Run behind Firebase Hosting; see `DEPLOY.md` for the full rationale, but two things matter
 most for local changes:
 
-- `lib/publisher/navegador.ts` launches Chromium `headless: true` — do not change this to `false` in code
-  meant to run in Cloud Run (no display there); it's only useful toggled locally for debugging.
+- `lib/publisher/navegador.ts` launches Chromium headless unless `PLAYWRIGHT_HEADFUL` is set — use the env
+  var for local debugging instead of editing the code (Cloud Run has no display).
 - Firebase Hosting buffers/times out long-polling responses around 60s, which breaks NDJSON streaming.
   Any change to how progress is streamed should be checked against the Hosting path, not just a direct
   Cloud Run URL.
-  
