@@ -30,7 +30,8 @@ node --test tests/vista.test.ts   # run a single test file
 
 Requires Node ≥ 20.9 to run the app; tests require Node ≥ 22 because they run TypeScript directly via
 `node --test` with no transpiler step (see `tsconfig.json`'s `allowImportingTsExtensions`). Modules that
-tests import (everything in `lib/actividad/`, `lib/sello.ts`, `lib/lectorLineas.ts`) must use explicit
+tests import (everything in `lib/actividad/`, the pure parts of `lib/ia/` — `preparar.ts`, `prompt.ts`,
+`precios.ts`, `esquema.ts` —, `lib/sello.ts`, `lib/lectorLineas.ts`) must use explicit
 `.ts` extensions in their *relative runtime* imports and only erasable TypeScript syntax (no enums, no
 constructor parameter properties). `tests/package.json` sets `"type": "module"` for that directory.
 
@@ -80,7 +81,13 @@ item into an `Actividad`: the question JSON comes in three shapes (flat; nested 
 student sees it, as text" plus a separate solution, via an intermediate node tree (`nodos.ts`) that is
 rendered both to Word (`lib/docx/documento.ts`) and to plain text (`texto.ts`, used by tests). Each piece
 is rendered once from the JSON — that's what removed the duplicated words the old DOM scraping produced.
-Unknown types fall back to dumping their text with a warning. `html.ts` replaces the old
+Unknown types fall back to dumping their text with a warning. Accepted answers beyond the main one come
+in two shapes (verified in the Lemonade engine, which builds `solutionList = [valid_response,
+...alt_responses]`): `validation.alt_responses` are whole alternative solutions with the same shape as
+`valid_response` in every type (rendered with the same function as the main one, into
+`Vista.alternativas`), and `grouped_responses[i]` are extra answers accepted in gap `i` (cloze text /
+label image text, shown inline as «a / b»). `normalization` (`accents`/`lower`/`spaces`, `true` = strict,
+the default) is how typed answers are compared and is surfaced as `Vista.correccion`. `html.ts` replaces the old
 `sanear`/`parseEnunciado` pair: it never produces HTML, only nodes, and handles images, tables,
 audio/video markers and `{{response}}` gaps.
 
@@ -103,6 +110,20 @@ the few platform details this depends on.
 own images (public S3; host allow-list; retries), resizes them to JPEG with `sharp`, and for "Completar
 imagen" / "Selecciona para descubrir" draws the numbered gaps/zones on top so the text solution ("[1]
 els") can be matched to the picture. Previews and images run in parallel.
+
+**AI editorial review (`lib/ia/`, `app/api/analisis`, `components/AnalistaView.tsx`).** Each activity is
+sent to Claude as the same text the Word gets (`preparar.ts`: preview, solution with answers wrapped in
+⟦⟧ — not «», which are real quotes in Spanish/Catalan — alternatives, correction rules, metadata), in
+consecutive tandas of ≤15 activities / 40k chars, 4 requests at a time. `prompt.ts` keeps the fixed
+instructions byte-identical across requests (prompt caching) and puts the per-book criteria (course,
+editor's style rules) in a second system block. `claude.ts` uses `beta.messages.create` with structured
+output (Zod schema in `esquema.ts`) and server-side fallbacks; it uses `create`, not `parse`, so a
+`max_tokens` cut keeps its usage and `revision.ts` can split the tanda in two. Account errors
+(401/403/404/400, e.g. no credit) are `IAFatalError` and stop the whole run; other per-tanda errors are
+logged and skipped. Findings reference activities by an id (position in the book), mapped back to
+code/guid server-side. Without `ANTHROPIC_API_KEY` the route only accepts `soloEstimar` (estimate tokens
+and cost with `precios.ts`, and return the text that would be sent); `app/page.tsx` passes only a boolean
+`iaDisponible` to the client.
 
 **Streaming progress (NDJSON).** Long extractions stream progress as newline-delimited JSON.
 `lib/ndjson.ts`'s `respuestaNdjson()` wraps a route handler's work in a `CanalNdjson` (log/parcial/exito/

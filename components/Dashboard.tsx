@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { PLATAFORMAS } from '@/lib/plataformas';
 import type { PlataformaId } from '@/lib/types';
-import { AnalistaPlaceholder } from './AnalistaPlaceholder';
+import { AnalistaView } from './AnalistaView';
 import { ExtractorView } from './ExtractorView';
 import { LotesView } from './LotesView';
 import { RecolectorView } from './RecolectorView';
@@ -15,15 +15,18 @@ const VISTAS: { id: Vista; etiqueta: string; titulo: string }[] = [
   { id: 'lotes', etiqueta: 'Extracción por código', titulo: 'Extracción por código padre' },
   { id: 'excel', etiqueta: 'Extracción desde Excel', titulo: 'Extracción desde un Excel de actividades' },
   { id: 'recolector', etiqueta: 'Listado de códigos', titulo: 'Listado de códigos de un libro (Excel)' },
-  { id: 'analista', etiqueta: 'Análisis IA (Próximamente)', titulo: 'Copiloto de Revisión Editorial' },
+  { id: 'analista', etiqueta: 'Análisis IA', titulo: 'Revisión editorial con IA' },
 ];
 
 export function Dashboard({
   usuario,
   plataforma,
+  iaDisponible,
 }: {
   usuario: string;
   plataforma: PlataformaId;
+  /** Si el servidor tiene la clave de la API de Claude (si no, el análisis solo estima el coste). */
+  iaDisponible: boolean;
 }) {
   const router = useRouter();
   const [vista, setVista] = useState<Vista>('lotes');
@@ -96,7 +99,7 @@ export function Dashboard({
           {vista === 'lotes' && <LotesView />}
           {vista === 'excel' && <ExtractorView />}
           {vista === 'recolector' && <RecolectorView />}
-          {vista === 'analista' && <AnalistaPlaceholder />}
+          {vista === 'analista' && <AnalistaView iaDisponible={iaDisponible} />}
         </div>
       </main>
     </div>

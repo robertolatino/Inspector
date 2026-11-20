@@ -16,6 +16,9 @@ Lo que sigue es la parte que **no** está en el código y hay que configurar a m
 | `SESSION_SECRET` | **Sí** | Clave con la que se sella la cookie de sesión (AES-256-GCM). Mínimo 32 caracteres. Si falta, la app falla al leer o escribir sesiones en lugar de degradar en silencio. |
 | `EXTRACTOR_CONCURRENCIA` | No (4) | Pestañas en paralelo al pintar las **vistas previas** (el resto de la extracción va por la API y no usa navegador). Subirlo acelera, pero cada pestaña consume RAM. |
 | `PORT` | No (8080) | Ya lo fija el Dockerfile; Cloud Run lo inyecta. |
+| `ANTHROPIC_API_KEY` | Para el **Análisis IA** | Clave de la API de Claude (se crea en [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)). Sin ella la pestaña solo estima el coste. Va en Secret Manager, como `SESSION_SECRET`. La API se factura aparte de las suscripciones de claude.ai. |
+| `IA_MODELO` | No (`claude-opus-5-5`) | Modelo de la revisión. Los precios con los que se calcula el coste en la terminal están en `lib/ia/precios.ts`. |
+| `IA_ESFUERZO` | No (`medium`) | `low` · `medium` · `high` · `xhigh` · `max`: más esfuerzo, revisión más profunda pero más cara y lenta. |
 
 Genera el secreto y guárdalo en **Secret Manager**, nunca como variable en claro:
 
@@ -32,6 +35,18 @@ Al desplegar, móntalo:
 ```bash
 gcloud run deploy inspector-edv-backend --set-secrets=SESSION_SECRET=inspector-session-secret:latest
 ```
+
+La clave de la API de Claude, igual (cuando se active el Análisis IA):
+
+```bash
+gcloud secrets create inspector-anthropic-api-key --data-file=-
+gcloud run deploy inspector-edv-backend \
+  --set-secrets=SESSION_SECRET=inspector-session-secret:latest,ANTHROPIC_API_KEY=inspector-anthropic-api-key:latest
+```
+
+> Conviene darle a Inspector su propio *workspace* en la Claude Console con un
+> límite de gasto mensual: así una revisión de muchos libros no puede pasarse
+> del presupuesto.
 
 > Rotar `SESSION_SECRET` invalida todas las sesiones abiertas: los usuarios
 > tendrán que volver a entrar. No pasa nada más.

@@ -1,5 +1,6 @@
 import { Dashboard } from '@/components/Dashboard';
 import { LoginForm } from '@/components/LoginForm';
+import { iaConfigurada } from '@/lib/ia/claude';
 import { leerSesion } from '@/lib/session';
 
 /**
@@ -14,5 +15,6 @@ export default async function Home() {
 
   if (!sesion) return <LoginForm />;
 
-  return <Dashboard usuario={sesion.usuario} plataforma={sesion.plataforma} />;
+  // Solo viaja un booleano: la clave no sale nunca del servidor.
+  return <Dashboard usuario={sesion.usuario} plataforma={sesion.plataforma} iaDisponible={iaConfigurada()} />;
 }

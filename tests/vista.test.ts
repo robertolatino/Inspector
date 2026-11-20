@@ -12,13 +12,32 @@ const FIXTURES: Record<string, ContenidoApi> = JSON.parse(
   readFileSync(new URL('./fixtures/actividades.json', import.meta.url), 'utf8'),
 );
 
-function vista(clave: string) {
-  const v = vistaDeActividad(normalizarActividad(FIXTURES[clave]));
+function vista(actividad: string | ContenidoApi) {
+  const v = vistaDeActividad(normalizarActividad(typeof actividad === 'string' ? FIXTURES[actividad] : actividad));
   return {
     ...v,
     previaTexto: nodosATexto(v.previa),
     solucionTexto: nodosATexto(v.solucion, { marcarRespuestas: true }),
+    alternativasTexto: v.alternativas.map((a) => `${a.titulo}\n${nodosATexto(a.nodos, { marcarRespuestas: true })}`).join('\n'),
   };
+}
+
+/**
+ * Una actividad real del fixture con la validación retocada. Sirve para probar
+ * alternativas que los ejemplos reales no traen, con la forma que les da el
+ * motor Lemonade: `alt_responses` igual que `valid_response`, y
+ * `grouped_responses` con las variantes de cada hueco.
+ */
+interface Validacion {
+  valid_response: { score?: number; value?: unknown; grouped_responses: unknown[] };
+  alt_responses?: unknown[];
+}
+
+function conValidacion(clave: string, retocar: (validacion: Validacion) => void): ContenidoApi {
+  const bruto = JSON.parse(String(FIXTURES[clave].data));
+  const pregunta = bruto.data && typeof bruto.data === 'object' ? bruto.data : bruto;
+  retocar(pregunta.validation);
+  return { ...FIXTURES[clave], data: JSON.stringify(bruto) };
 }
 
 const ocurrencias = (texto: string, buscado: string) => texto.split(buscado).length - 1;
@@ -30,7 +49,7 @@ test('ninguna actividad deja restos sin convertir', () => {
   const RESTOS = /\{\{|undefined|\[object Object\]|\bNaN\b||<\/?[a-zA-Z][^>]*>|&[a-zA-Z]+;/;
   for (const clave of Object.keys(FIXTURES)) {
     const v = vista(clave);
-    for (const t of [v.previaTexto, v.solucionTexto, nodosATexto(v.respuestaModelo)]) {
+    for (const t of [v.previaTexto, v.solucionTexto, v.alternativasTexto, nodosATexto(v.respuestaModelo)]) {
       assert.doesNotMatch(t, RESTOS, `${clave}: ${t.match(RESTOS)?.[0]}`);
     }
   }
@@ -82,10 +101,13 @@ test('Completar huecos con texto: huecos numerados y solución en su sitio', () 
   assert.match(v.solucionTexto, /impre«ss»ionant/);
 });
 
-test('Completar huecos: las respuestas alternativas se listan aparte', () => {
+test('Completar huecos: la solución alternativa real del fixture sale aparte', () => {
   const v = vista('QT_7');
   assert.match(v.solucionTexto, /guarda \+ roba = «guarda-roba»/);
-  assert.match(v.solucionTexto, /También se aceptan:\n• \[1\] guarda-roba\./);
+  assert.doesNotMatch(v.solucionTexto, /guarda-roba\./);
+  // Cambian los 8 huecos: no hace falta aclarar que solo se listan los que cambian.
+  assert.match(v.alternativasTexto, /^Solución alternativa 1\n• \[1\] «guarda-roba\.»\n• \[2\] «furgadents\.»/);
+  assert.equal(v.correccion, 'No distingue mayúsculas ni acentos; ignora los espacios de más.');
 });
 
 test('Arrastrar y soltar: cada palabra aparece una sola vez (en la bandeja)', () => {
@@ -148,10 +170,14 @@ test('Completar imagen con desplegable: las opciones de cada hueco', () => {
   assert.match(vista('QT_11').previaTexto, /\[1\] ga \/ go \/ gu \/ gue \/ gui/);
 });
 
-test('Selecciona para descubrir: la solución marca las zonas sobre la imagen', () => {
-  const [img] = imagenesDe(vista('QT_21').solucion);
-  assert.equal(img.marcas?.length, 10);
+test('Selecciona para descubrir: la solución marca solo las zonas que hay que pulsar', () => {
+  // `value: [4, 3, 2]` de 10 zonas ("marca los números entre el 31 y el 35").
+  const v = vista('QT_21');
+  const [img] = imagenesDe(v.solucion);
+  assert.deepEqual(img.marcas?.map((m) => m.etiqueta), ['5', '4', '3']);
   assert.equal(img.marcas?.[0].unidad, '%');
+  assert.match(v.solucionTexto, /^Zonas que hay que pulsar: «3, 4, 5»/);
+  assert.match(v.previaTexto, /Hay 10 zona\(s\) en la imagen; el alumno debe pulsar 3\./);
 });
 
 test('Sopa de letras: la cuadrícula y las palabras localizadas', () => {
@@ -197,4 +223,86 @@ test('Tipo desconocido: se vuelca su texto y se avisa', () => {
   assert.match(t, /¿Qué hora es\?/);
   assert.match(t, /Las tres/);
   assert.ok(v.avisos.some((a) => a.includes('sin interpretar')));
+});
+
+// ---------------------------------------------------------------------------
+// Soluciones alternativas (`alt_responses`) y variantes por hueco (`grouped_responses`).
+
+test('Test: una solución alternativa marca otra opción correcta', () => {
+  const v = vista(conValidacion('QT_1', (val) => (val.alt_responses = [{ score: 1, value: ['1'] }])));
+  assert.equal(v.solucionTexto, '✔ A lo que ya han hecho, lo que están haciendo y lo que harán.');
+  assert.equal(v.alternativasTexto, 'Solución alternativa 1\n✔ A lo que están haciendo.');
+});
+
+test('Alternativas: se avisa y se descartan las vacías y las que repiten la principal', () => {
+  const v = vista(
+    conValidacion('QT_1', (val) => (val.alt_responses = [{ score: 1, value: [] }, { score: 1, value: ['3'] }, { score: 1, value: ['0'] }])),
+  );
+  assert.equal(v.alternativas.length, 1);
+  // Se conserva el número de la alternativa en el editor (la tercera).
+  assert.match(v.alternativasTexto, /^Solución alternativa 3\n✔ A lo que ya han hecho las protagonistas\.$/);
+  assert.ok(v.avisos.includes('la solución alternativa 1 está vacía'));
+  assert.ok(v.avisos.includes('la solución alternativa 2 es igual que la principal'));
+});
+
+test('Alternativas: la puntuación se indica si no es la de la principal', () => {
+  const parcial = vista(conValidacion('QT_1', (val) => (val.alt_responses = [{ score: 0.5, value: ['1'] }])));
+  assert.match(parcial.alternativasTexto, /^Solución alternativa 1 \(vale el 50 % de la puntuación\)\n/);
+  const cero = vista(conValidacion('QT_1', (val) => (val.alt_responses = [{ score: 0, value: ['1'] }])));
+  assert.match(cero.alternativasTexto, /^Solución alternativa 1 \(no puntúa\)\n/);
+  assert.ok(cero.avisos.includes('la solución alternativa 1 no puntúa'));
+});
+
+test('Huecos: las variantes de un hueco van en la solución y las alternativas solo listan lo que cambia', () => {
+  const v = vista(
+    conValidacion('QT_10', (val) => {
+      val.valid_response.grouped_responses[0] = ['Els', 'els'];
+      val.alt_responses = [{ score: 1, value: ['els', 'de', 'pels', 'del', 'pel', ''], grouped_responses: [['Els'], [], [], [], [], []] }];
+    }),
+  );
+  // La variante repetida ("els") no se duplica.
+  assert.match(v.solucionTexto, /^• \[1\] «els \/ Els»$/m);
+  assert.equal(v.variantes, 1);
+  assert.equal(v.alternativasTexto, 'Solución alternativa 1, solo los huecos que cambian\n• [3] «pels»\n• [6] [sin respuesta]');
+  assert.ok(v.avisos.includes('la solución alternativa 1 deja vacío el hueco 6'));
+});
+
+test('Ordenar: una alternativa es otro orden válido', () => {
+  const v = vista(conValidacion('ordenarSilabas', (val) => (val.alt_responses = [{ score: 1, value: [0, 1, 2] }])));
+  assert.equal(v.alternativasTexto, 'Solución alternativa 1\n1. co\n2. zón\n3. ra');
+});
+
+test('Respuesta abierta simple: otras respuestas aceptadas y cómo compara el texto', () => {
+  const v = vista(conValidacion('QT_17', (val) => (val.alt_responses = [{ score: 1, value: 'Amazon River' }])));
+  assert.equal(v.alternativasTexto, 'Solución alternativa 1\n«Amazon River»');
+  assert.equal(v.correccion, 'Distingue mayúsculas y acentos; los espacios de más cuentan como error.');
+});
+
+test('Tablas (lista de selección, clasificar, emparejar, unir): la alternativa se pinta entera', () => {
+  const matriz = vista(conValidacion('vfPlano', (val) => (val.alt_responses = [{ score: 1, value: [[0], [0], [1], [1], [1], [0]] }])));
+  assert.match(matriz.alternativasTexto, /^La cel·la del senyor de Lames era a la part alta del castell\. \| ✔ \| $/m);
+
+  const clasificar = vista(conValidacion('QT_13', (val) => (val.alt_responses = [{ score: 1, value: [[1, 2, 3, 6], [0, 4, 5, 7, 8, 9]] }])));
+  assert.match(clasificar.alternativasTexto, /^Porten accent \| No porten accent$/m);
+  assert.match(clasificar.alternativasTexto, /• semàfor \| • pintura/);
+
+  const emparejar = vista(
+    conValidacion('QT_14', (val) => (val.alt_responses = [{ score: 1, value: ['<p>100000</p>', '<p>360000</p>', '<p>250000</p>', '<p>570.000</p>'] }])),
+  );
+  assert.match(emparejar.alternativasTexto, /950000 - 50000 × 8 \+ 20000 \| «570\.000»/);
+
+  const unir = vista(conValidacion('QT_16', (val) => (val.alt_responses = [{ score: 1, value: [[3, 0], [4], [5], [0], [1], [2]] }])));
+  assert.match(unir.alternativasTexto, /^guix \| → \| «guix» \/ «a-be-lli-a»$/m);
+});
+
+test('Selecciona para descubrir: la alternativa marca su propio conjunto de zonas', () => {
+  const v = vista(conValidacion('QT_21', (val) => (val.alt_responses = [{ score: 1, value: [5, 3, 2] }])));
+  assert.match(v.alternativasTexto, /Zonas que hay que pulsar: «3, 4, 6»/);
+  const [img] = imagenesDe(v.alternativas[0].nodos);
+  assert.deepEqual(img.marcas?.map((m) => m.etiqueta), ['6', '4', '3']);
+});
+
+test('Solo los tipos en que el alumno escribe indican cómo se compara el texto', () => {
+  assert.equal(vista('QT_10').correccion, 'Distingue acentos, pero no mayúsculas; ignora los espacios de más.');
+  assert.equal(vista('QT_1').correccion, null);
 });

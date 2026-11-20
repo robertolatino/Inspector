@@ -62,6 +62,8 @@ async function construirLibro(
   avisos.slice(0, MAX_AVISOS_LOG).forEach(ctx.log);
   if (avisos.length > MAX_AVISOS_LOG) ctx.log(`... y ${avisos.length - MAX_AVISOS_LOG} avisos más.`);
   const sinSolucion = vistas.filter((v) => v && !v.solucion.length).length;
+  const conAlternativas = vistas.filter((v) => v && (v.alternativas.length || v.variantes)).length;
+  if (conAlternativas) ctx.log(`${conAlternativas} actividades con soluciones alternativas o huecos con varias respuestas.`);
 
   // Vista previa como imagen, pintada con el motor de la plataforma (modo
   // "solo vistas previas", o en el completo si está marcada la opción).
@@ -80,7 +82,9 @@ async function construirLibro(
   // Imágenes propias de las actividades: descargadas una vez y reducidas.
   const imagenesPropias = async (): Promise<Map<string, ImagenLista | null>> => {
     if (!completo || !opciones.incluirImagenes) return new Map();
-    const refs = vistas.flatMap((v) => (v ? imagenesDe([...v.previa, ...v.solucion, ...v.respuestaModelo]) : []));
+    const refs = vistas.flatMap((v) =>
+      v ? imagenesDe([...v.previa, ...v.solucion, ...v.alternativas.flatMap((alt) => alt.nodos), ...v.respuestaModelo]) : [],
+    );
     if (!refs.length) return new Map();
     ctx.log(`Preparando ${new Set(refs.map((r) => r.url)).size} imágenes...`);
     return prepararImagenes(refs, { signal: ctx.signal, avisar: ctx.log });
@@ -111,6 +115,7 @@ async function construirLibro(
     porTipo,
     vacias,
     sinSolucion,
+    conAlternativas,
     archivo: {
       nombre: nombreArchivo(completo ? codigo : `${codigo}_capturas`, 'docx'),
       base64: buffer.toString('base64'),

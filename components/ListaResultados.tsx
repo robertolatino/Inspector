@@ -85,6 +85,7 @@ export function ListaResultados({
                   <p className="text-sm text-slate-600">
                     {libro.actividades} actividades
                     {libro.sinSolucion ? ` · ${libro.sinSolucion} sin solución automática` : ''}
+                    {libro.conAlternativas ? ` · ${libro.conAlternativas} con soluciones alternativas` : ''}
                     {libro.vacias ? ` · ${libro.vacias} vacías` : ''}
                   </p>
                   <p className="text-xs text-slate-500 truncate">{resumenTipos(libro.porTipo)}</p>

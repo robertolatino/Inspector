@@ -9,14 +9,20 @@ import { esImagen, esSalto, type EnLinea, type Nodo } from './nodos.ts';
 export interface OpcionesTexto {
   /** Envuelve las respuestas insertadas en las plantillas: «respuesta». */
   marcarRespuestas?: boolean;
+  /**
+   * Marcas de apertura y cierre de las respuestas («» por defecto). El texto
+   * para la IA usa otras: en castellano y catalán «» también son comillas.
+   */
+  marcas?: readonly [string, string];
 }
 
 export function enLineaATexto(contenido: EnLinea[], opciones: OpcionesTexto = {}): string {
+  const [abre, cierra] = opciones.marcas ?? ['«', '»'];
   return contenido
     .map((e) => {
       if (esSalto(e)) return '\n';
       if (esImagen(e)) return marcadorImagen(e.imagen.marcas?.length ?? 0);
-      return opciones.marcarRespuestas && e.respuesta ? `«${e.texto}»` : e.texto;
+      return opciones.marcarRespuestas && e.respuesta ? `${abre}${e.texto}${cierra}` : e.texto;
     })
     .join('');
 }

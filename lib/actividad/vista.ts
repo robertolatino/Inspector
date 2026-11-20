@@ -1,5 +1,6 @@
 import { contarHuecos, htmlANodos, htmlATexto, htmlEnLinea, plantillaANodos } from './html.ts';
 import { celda, nota, parrafo, type Celda, type EnLinea, type Marca, type Nodo, type RefImagen } from './nodos.ts';
+import { nodosATexto } from './texto.ts';
 import type { Actividad, Pregunta } from './tipos.ts';
 
 /**
@@ -13,13 +14,37 @@ import type { Actividad, Pregunta } from './tipos.ts';
  *
  * Cada tipo de plantilla tiene su función; un tipo desconocido no se pierde:
  * se vuelca el texto que haya y se avisa (ver `vistaGenerica`).
+ *
+ * Además de la solución principal, la plataforma da por buenas otras
+ * respuestas de dos maneras (comprobado en el motor Lemonade, que monta
+ * `solutionList = [valid_response, ...alt_responses]`):
+ *
+ * - `validation.alt_responses`: soluciones completas alternativas, con la
+ *   misma forma que `valid_response` en todos los tipos. Al corregir se compara
+ *   lo del alumno con cada una y se queda con la más parecida, así que cada
+ *   alternativa es una combinación entera, no hueco a hueco.
+ * - `grouped_responses` (huecos de texto e imagen con texto): por cada hueco,
+ *   otras respuestas que también valen en ese hueco, sueltas.
  */
+
+/** Otra solución completa que la plataforma también da por buena (`alt_responses`). */
+export interface SolucionAlternativa {
+  /** "Solución alternativa 1", con la puntuación si no es la misma que la principal. */
+  titulo: string;
+  nodos: Nodo[];
+}
 
 export interface Vista {
   /** Enunciado y ejercicio tal como se muestran al alumno. */
   previa: Nodo[];
   /** Solución. Vacía si no hay (ver `sinSolucion`). */
   solucion: Nodo[];
+  /** Otras soluciones que también se dan por buenas, en el orden del editor. */
+  alternativas: SolucionAlternativa[];
+  /** Huecos de la solución principal que aceptan más de una respuesta (`grouped_responses`). */
+  variantes: number;
+  /** Cómo compara la plataforma el texto que escribe el alumno (mayúsculas, acentos, espacios). */
+  correccion: string | null;
   /** Por qué no hay solución: corrección manual, solución vacía en el editor... */
   sinSolucion: string | null;
   /** Respuesta modelo de las actividades de corrección manual. */
@@ -53,12 +78,29 @@ function numero(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function valorValido(p: Pregunta): unknown {
-  return dict(dict(dict(p.validation).valid_response)).value;
+/** Una solución tal como la guarda el editor: `valid_response` o cada `alt_responses[n]`. */
+interface SolucionGuardada {
+  valor: unknown;
+  puntuacion: number | null;
+  /** `grouped_responses`: por cada hueco, otras respuestas que también valen. */
+  variantes: unknown[];
 }
 
-function valoresAlternativos(p: Pregunta): unknown[] {
-  return lista(dict(p.validation).alt_responses).map((a) => dict(a).value);
+function solucionGuardada(v: unknown): SolucionGuardada {
+  const d = dict(v);
+  return { valor: d.value, puntuacion: numero(d.score), variantes: lista(d.grouped_responses) };
+}
+
+function solucionPrincipal(p: Pregunta): SolucionGuardada {
+  return solucionGuardada(dict(p.validation).valid_response);
+}
+
+function solucionesAlternativas(p: Pregunta): SolucionGuardada[] {
+  return lista(dict(p.validation).alt_responses).map(solucionGuardada);
+}
+
+function valorValido(p: Pregunta): unknown {
+  return solucionPrincipal(p).valor;
 }
 
 /** Etiqueta HTML de una opción: unas veces es un string, otras `{ label, value }`. */
@@ -80,7 +122,42 @@ function indices(v: unknown): number[] {
 }
 
 function vacia(): Vista {
-  return { previa: [], solucion: [], sinSolucion: null, respuestaModelo: [], avisos: [] };
+  return { previa: [], solucion: [], alternativas: [], variantes: 0, correccion: null, sinSolucion: null, respuestaModelo: [], avisos: [] };
+}
+
+function rango(n: number): number[] {
+  return Array.from({ length: Math.max(0, n) }, (_, i) => i);
+}
+
+function tituloAlternativa(p: Pregunta, alternativa: SolucionGuardada, k: number, detalle?: string): string {
+  const base = solucionPrincipal(p).puntuacion;
+  const puntos = alternativa.puntuacion;
+  let titulo = `Solución alternativa ${k + 1}`;
+  if (base && puntos !== null && puntos !== base) {
+    titulo += puntos > 0 ? ` (vale el ${Math.round((100 * puntos) / base)} % de la puntuación)` : ' (no puntúa)';
+  }
+  return detalle ? `${titulo}, ${detalle}` : titulo;
+}
+
+/**
+ * Añade las soluciones alternativas pintadas con la misma función que la
+ * principal. Las vacías y las que repiten la principal se descartan avisando:
+ * suelen ser soluciones que se añadieron en el editor y no se llegaron a
+ * rellenar (el editor crea cada alternativa como copia de la principal).
+ */
+function anadirAlternativas(v: Vista, p: Pregunta, pintar: (valor: unknown) => Nodo[]): void {
+  const principal = nodosATexto(pintar(valorValido(p)));
+  solucionesAlternativas(p).forEach((alternativa, k) => {
+    const nodos = pintar(alternativa.valor);
+    if (!nodos.length) {
+      v.avisos.push(`la solución alternativa ${k + 1} está vacía`);
+    } else if (nodosATexto(nodos) === principal) {
+      v.avisos.push(`la solución alternativa ${k + 1} es igual que la principal`);
+    } else {
+      if (alternativa.puntuacion === 0) v.avisos.push(`la solución alternativa ${k + 1} no puntúa`);
+      v.alternativas.push({ titulo: tituloAlternativa(p, alternativa, k), nodos });
+    }
+  });
 }
 
 function enunciado(p: Pregunta): Nodo[] {
@@ -156,18 +233,22 @@ function vistaTest(a: Actividad, p: Pregunta): Vista {
   const opciones = lista(p.options);
   const multiple = p.multiple_responses === true || a.tipo.clave === 'multipleChoice.Multiple';
   const tipoEtiqueta = cadena(dict(p.ui_style).labelType);
-  const correctas = new Set(lista(valorValido(p)).map(cadena));
 
   v.previa = [...enunciado(p)];
   opciones.forEach((o, i) => {
     v.previa.push(parrafo([{ texto: `${marcadorOpcion(tipoEtiqueta, i, multiple)} ` }, ...htmlEnLinea(etiquetaOpcion(o))]));
   });
 
-  opciones.forEach((o, i) => {
-    if (!correctas.has(valorOpcion(o, i))) return;
-    const marcador = /ALPHA|NUM|DECIMAL/i.test(tipoEtiqueta) ? `${marcadorOpcion(tipoEtiqueta, i, multiple)} ` : '';
-    v.solucion.push(parrafo([{ texto: `✔ ${marcador}`, negrita: true }, ...htmlEnLinea(etiquetaOpcion(o))]));
-  });
+  const pintar = (valor: unknown): Nodo[] => {
+    const correctas = new Set(lista(valor).map(cadena));
+    return opciones.flatMap((o, i) => {
+      if (!correctas.has(valorOpcion(o, i))) return [];
+      const marcador = /ALPHA|NUM|DECIMAL/i.test(tipoEtiqueta) ? `${marcadorOpcion(tipoEtiqueta, i, multiple)} ` : '';
+      return [parrafo([{ texto: `✔ ${marcador}`, negrita: true }, ...htmlEnLinea(etiquetaOpcion(o))])];
+    });
+  };
+  v.solucion = pintar(valorValido(p));
+  anadirAlternativas(v, p, pintar);
 
   if (!opciones.length) v.avisos.push('el test no tiene opciones');
   if (!v.solucion.length) v.sinSolucion = 'No hay ninguna opción marcada como correcta en el editor.';
@@ -199,9 +280,14 @@ function vistaMatriz(a: Actividad, p: Pregunta): Vista {
 
   v.previa = [...enunciado(p), tabla(() => marca)];
 
-  const hayRespuesta = valores.some((x) => indices(x).length > 0);
-  if (hayRespuesta) v.solucion = [tabla((i, j) => (indices(valores[i]).includes(j) ? '✔' : ''))];
-  else v.sinSolucion = 'No hay respuestas marcadas en el editor.';
+  const pintar = (valor: unknown): Nodo[] => {
+    const filasValor = lista(valor);
+    if (!filasValor.some((x) => indices(x).length > 0)) return [];
+    return [tabla((i, j) => (indices(filasValor[i]).includes(j) ? '✔' : ''))];
+  };
+  v.solucion = pintar(valores);
+  if (!v.solucion.length) v.sinSolucion = 'No hay respuestas marcadas en el editor.';
+  anadirAlternativas(v, p, pintar);
 
   if (valores.length && valores.length !== filas.length) {
     v.avisos.push(`la solución tiene ${valores.length} filas y la tabla ${filas.length}`);
@@ -244,6 +330,47 @@ function textoRespuestaHueco(valor: unknown): string {
   return htmlATexto(valor);
 }
 
+/** Lo que acepta el hueco `i` en una solución: su respuesta y sus variantes, sin repetir. */
+function respuestasHueco(s: SolucionGuardada, i: number): string[] {
+  const valores = [lista(s.valor)[i], ...lista(s.variantes[i])];
+  return [...new Set(valores.map(textoRespuestaHueco).filter(Boolean))];
+}
+
+function textoHueco(s: SolucionGuardada, i: number): string {
+  return respuestasHueco(s, i).join(' / ');
+}
+
+function contarVariantes(s: SolucionGuardada, huecos: number): number {
+  return rango(huecos).filter((i) => respuestasHueco(s, i).length > 1).length;
+}
+
+/**
+ * Alternativas de las actividades con huecos: de cada una solo se listan los
+ * huecos en los que cambia respecto a la principal (el editor crea cada
+ * alternativa como copia de la principal y se retocan unos pocos huecos).
+ */
+function anadirAlternativasPorHueco(v: Vista, p: Pregunta, huecos: number): void {
+  const principal = solucionPrincipal(p);
+  solucionesAlternativas(p).forEach((alternativa, k) => {
+    const textos = rango(huecos).map((i) => textoHueco(alternativa, i));
+    const cambian = rango(huecos).filter((i) => textos[i] !== textoHueco(principal, i));
+    if (textos.every((t) => !t)) {
+      v.avisos.push(`la solución alternativa ${k + 1} está vacía`);
+      return;
+    }
+    if (!cambian.length) {
+      v.avisos.push(`la solución alternativa ${k + 1} es igual que la principal`);
+      return;
+    }
+    for (const i of cambian) if (!textos[i]) v.avisos.push(`la solución alternativa ${k + 1} deja vacío el hueco ${i + 1}`);
+    if (alternativa.puntuacion === 0) v.avisos.push(`la solución alternativa ${k + 1} no puntúa`);
+    v.alternativas.push({
+      titulo: tituloAlternativa(p, alternativa, k, cambian.length < huecos ? 'solo los huecos que cambian' : undefined),
+      nodos: cambian.map((i) => parrafo([{ texto: `[${i + 1}] `, negrita: true }, ...respuesta(textos[i])], { vineta: 0 })),
+    });
+  });
+}
+
 function vistaHuecos(a: Actividad, p: Pregunta): Vista {
   const v = vacia();
   const interno = (a.tipo.interno ?? '').toLowerCase();
@@ -266,28 +393,18 @@ function vistaHuecos(a: Actividad, p: Pregunta): Vista {
   if (interno === 'clozeassociation') v.previa.push(...bandeja('Palabras para arrastrar', desplegables));
 
   const huecosEnPlantilla = contarHuecos(plantilla);
-  const hayRespuesta = valores.some((x) => textoRespuestaHueco(x) !== '');
+  const huecos = huecosEnPlantilla || valores.length;
+  const principal = solucionPrincipal(p);
+  const hayRespuesta = rango(Math.max(huecos, valores.length)).some((i) => textoHueco(principal, i) !== '');
 
   if (hayRespuesta) {
-    v.solucion = plantillaANodos(plantilla, (i) => respuesta(textoRespuestaHueco(valores[i])));
-
-    // Respuestas alternativas que también da por buenas la plataforma.
-    const alternativas: Nodo[] = [];
-    for (let i = 0; i < huecosEnPlantilla; i++) {
-      const principal = textoRespuestaHueco(valores[i]);
-      const otras = [
-        ...new Set(
-          valoresAlternativos(p)
-            .map((alt) => textoRespuestaHueco(lista(alt)[i]))
-            .filter((t) => t && t !== principal),
-        ),
-      ];
-      if (otras.length) alternativas.push(parrafo([{ texto: `[${i + 1}] `, negrita: true }, { texto: otras.join(' / ') }], { vineta: 0 }));
-    }
-    if (alternativas.length) v.solucion.push(parrafo([{ texto: 'También se aceptan:', negrita: true }]), ...alternativas);
+    // Un hueco con variantes se pinta con todas: «els / Els».
+    v.solucion = plantillaANodos(plantilla, (i) => respuesta(textoHueco(principal, i)));
+    v.variantes = contarVariantes(principal, huecos);
   } else {
     v.sinSolucion = 'No hay respuestas definidas para los huecos en el editor.';
   }
+  anadirAlternativasPorHueco(v, p, huecos);
 
   if (!huecosEnPlantilla) v.avisos.push('la plantilla no tiene huecos');
   else if (valores.length && valores.length !== huecosEnPlantilla) {
@@ -324,25 +441,28 @@ function vistaClasificar(_a: Actividad, p: Pregunta): Vista {
     filas: [nombres.map((n) => celda(n, { sombreada: true, centrada: true })), nombres.map(() => celda(''))],
   });
 
-  if (grupos.some((g) => indices(g).length)) {
-    v.solucion = [
+  const pintar = (valor: unknown): Nodo[] => {
+    const enGrupos = lista(valor);
+    if (!enGrupos.some((g) => indices(g).length)) return [];
+    const usados = new Set(enGrupos.flatMap(indices));
+    const sinGrupo = elementos.filter((_, i) => !usados.has(i));
+    return [
       {
         tipo: 'tabla',
         cabecera: true,
         filas: [
           nombres.map((n) => celda(n, { sombreada: true, centrada: true })),
           nombres.map((_, k) =>
-            celda(indices(grupos[k]).map((i) => parrafo(htmlEnLinea(etiquetaOpcion(elementos[i])), { vineta: 0 }))),
+            celda(indices(enGrupos[k]).map((i) => parrafo(htmlEnLinea(etiquetaOpcion(elementos[i])), { vineta: 0 }))),
           ),
         ],
       },
+      ...(sinGrupo.length ? bandeja('Sin categoría (distractores)', sinGrupo) : []),
     ];
-    const usados = new Set(grupos.flatMap(indices));
-    const sinGrupo = elementos.filter((_, i) => !usados.has(i));
-    if (sinGrupo.length) v.solucion.push(...bandeja('Sin categoría (distractores)', sinGrupo));
-  } else {
-    v.sinSolucion = 'No hay clasificación definida en el editor.';
-  }
+  };
+  v.solucion = pintar(grupos);
+  if (!v.solucion.length) v.sinSolucion = 'No hay clasificación definida en el editor.';
+  anadirAlternativas(v, p, pintar);
   return v;
 }
 
@@ -364,16 +484,19 @@ function vistaEmparejar(_a: Actividad, p: Pregunta): Vista {
     ...bandeja('Opciones para arrastrar', opciones),
   ];
 
-  if (valores.some((x) => htmlATexto(x) !== '')) {
-    v.solucion = [
+  const pintar = (valor: unknown): Nodo[] => {
+    const parejas = lista(valor);
+    if (!parejas.some((x) => htmlATexto(x) !== '')) return [];
+    return [
       {
         tipo: 'tabla',
-        filas: izquierda.map((e, i) => [celda(htmlEnLinea(etiquetaOpcion(e))), celda(respuesta(htmlATexto(valores[i])))]),
+        filas: izquierda.map((e, i) => [celda(htmlEnLinea(etiquetaOpcion(e))), celda(respuesta(htmlATexto(parejas[i])))]),
       },
     ];
-  } else {
-    v.sinSolucion = 'No hay parejas definidas en el editor.';
-  }
+  };
+  v.solucion = pintar(valores);
+  if (!v.solucion.length) v.sinSolucion = 'No hay parejas definidas en el editor.';
+  anadirAlternativas(v, p, pintar);
   return v;
 }
 
@@ -398,13 +521,15 @@ function vistaUnir(_a: Actividad, p: Pregunta): Vista {
     },
   ];
 
-  if (valores.some((x) => indices(x).length)) {
-    v.solucion = [
+  const pintar = (valor: unknown): Nodo[] => {
+    const uniones = lista(valor);
+    if (!uniones.some((x) => indices(x).length)) return [];
+    return [
       {
         tipo: 'tabla',
         filas: izquierda.map((e, i) => {
           const unidas: EnLinea[] = [];
-          indices(valores[i]).forEach((j, k) => {
+          indices(uniones[i]).forEach((j, k) => {
             if (k > 0) unidas.push({ texto: ' / ' });
             unidas.push(...htmlEnLinea(etiquetaOpcion(derecha[j])).map((x) => ('texto' in x ? { ...x, respuesta: true } : x)));
           });
@@ -412,9 +537,10 @@ function vistaUnir(_a: Actividad, p: Pregunta): Vista {
         }),
       },
     ];
-  } else {
-    v.sinSolucion = 'No hay uniones definidas en el editor.';
-  }
+  };
+  v.solucion = pintar(valores);
+  if (!v.solucion.length) v.sinSolucion = 'No hay uniones definidas en el editor.';
+  anadirAlternativas(v, p, pintar);
   return v;
 }
 
@@ -430,12 +556,15 @@ function vistaOrdenar(_a: Actividad, p: Pregunta): Vista {
 
   // `valid_response` lista los índices de `list` en el orden correcto
   // (comprobado: "co / zón / ra" con [0,2,1] → "co · ra · zón").
+  const pintar = (valor: unknown): Nodo[] =>
+    indices(valor).map((i, k) => parrafo(htmlEnLinea(etiquetaOpcion(elementos[i])), { numero: `${k + 1}.` }));
+  v.solucion = pintar(orden);
   if (orden.length) {
-    v.solucion = orden.map((i, k) => parrafo(htmlEnLinea(etiquetaOpcion(elementos[i])), { numero: `${k + 1}.` }));
     if (orden.length !== elementos.length) v.avisos.push(`la solución ordena ${orden.length} de ${elementos.length} elementos`);
   } else {
     v.sinSolucion = 'No hay orden correcto definido en el editor.';
   }
+  anadirAlternativas(v, p, pintar);
   return v;
 }
 
@@ -473,11 +602,14 @@ function vistaImagenConHuecos(a: Actividad, p: Pregunta): Vista {
     v.previa.push(nota(`El alumno escribe en ${huecos.length} huecos sobre la imagen.`));
   }
 
-  if (valores.some((x) => htmlATexto(x) !== '')) {
-    v.solucion = huecos.map((_, i) => parrafo([{ texto: `[${i + 1}] `, negrita: true }, ...respuesta(htmlATexto(valores[i]))], { vineta: 0 }));
+  const principal = solucionPrincipal(p);
+  if (rango(Math.max(huecos.length, valores.length)).some((i) => textoHueco(principal, i) !== '')) {
+    v.solucion = huecos.map((_, i) => parrafo([{ texto: `[${i + 1}] `, negrita: true }, ...respuesta(textoHueco(principal, i))], { vineta: 0 }));
+    v.variantes = contarVariantes(principal, huecos.length);
   } else {
     v.sinSolucion = 'Los huecos no tienen solución definida en el editor.';
   }
+  anadirAlternativasPorHueco(v, p, huecos.length);
   return v;
 }
 
@@ -555,7 +687,14 @@ function vistaSopaDeLetras(_a: Actividad, p: Pregunta): Vista {
   } else {
     v.sinSolucion = 'No hay palabras definidas en el editor.';
   }
+  anadirAlternativas(v, p, listaDePalabras);
   return v;
+}
+
+/** Alternativas de sopa de letras y crucigrama: solo la lista de palabras. */
+function listaDePalabras(valor: unknown): Nodo[] {
+  const palabras = lista(valor).map(cadena).filter(Boolean);
+  return palabras.length ? [parrafo([{ texto: 'Palabras: ', negrita: true }, { texto: palabras.join(', '), respuesta: true }])] : [];
 }
 
 function vistaCrucigrama(_a: Actividad, p: Pregunta): Vista {
@@ -587,6 +726,7 @@ function vistaCrucigrama(_a: Actividad, p: Pregunta): Vista {
   } else {
     v.sinSolucion = 'No hay palabras definidas en el editor.';
   }
+  anadirAlternativas(v, p, listaDePalabras);
   return v;
 }
 
@@ -605,9 +745,13 @@ function vistaAbierta(a: Actividad, p: Pregunta): Vista {
     case 'shorttext': {
       const max = numero(p.max_length);
       v.previa.push(nota(`Respuesta corta del alumno${max ? ` (máx. ${max} caracteres)` : ''}.`));
-      const correcta = htmlATexto(valorValido(p));
-      if (correcta) v.solucion = [parrafo(respuesta(correcta))];
-      else v.sinSolucion = 'No hay respuesta correcta definida en el editor.';
+      const pintar = (valor: unknown): Nodo[] => {
+        const correcta = htmlATexto(valor);
+        return correcta ? [parrafo(respuesta(correcta))] : [];
+      };
+      v.solucion = pintar(valorValido(p));
+      if (!v.solucion.length) v.sinSolucion = 'No hay respuesta correcta definida en el editor.';
+      anadirAlternativas(v, p, pintar);
       break;
     }
     case 'longtextv2':
@@ -649,24 +793,48 @@ function vistaAbierta(a: Actividad, p: Pregunta): Vista {
 function vistaSeleccionaParaDescubrir(_a: Actividad, p: Pregunta): Vista {
   const v = vacia();
   const zonas = lista(p.hotspots).map(dict);
+  // `valid_response.value` son los índices de las zonas que hay que pulsar
+  // (p. ej. [4, 3, 2] de 10: el resto son distractores).
+  const zonasDe = (valor: unknown) => [...new Set(indices(valor).filter((i) => i >= 0 && i < zonas.length))];
+  const correctas = zonasDe(valorValido(p));
   v.previa = [...enunciado(p)];
 
   const imagen = imagenDe(p.image);
   if (imagen) v.previa.push({ tipo: 'imagen', imagen });
-  v.previa.push(nota(`El alumno busca y pulsa ${zonas.length} elemento(s) en la imagen.`));
+  v.previa.push(
+    nota(
+      correctas.length
+        ? `Hay ${zonas.length} zona(s) en la imagen; el alumno debe pulsar ${correctas.length}.`
+        : `El alumno busca y pulsa ${zonas.length} elemento(s) en la imagen.`,
+    ),
+  );
 
-  // Las zonas vienen en porcentaje del tamaño de la imagen.
-  const marcas: Marca[] = zonas.map((z, i) => ({
-    x: numero(z.x) ?? 0,
-    y: numero(z.y) ?? 0,
-    ancho: numero(z.width) ?? 5,
-    alto: numero(z.height) ?? 5,
-    etiqueta: String(i + 1),
-    unidad: '%',
-  }));
-  const solucion = imagenDe(p.image, marcas);
-  if (solucion && marcas.length) v.solucion = [{ tipo: 'imagen', imagen: solucion }];
-  else v.sinSolucion = 'No hay zonas definidas en el editor.';
+  // Las zonas vienen en porcentaje del tamaño de la imagen. Cada una conserva
+  // su número de zona, que es el que aparece en la lista de la solución.
+  const pintar = (elegidas: number[]): Nodo[] => {
+    const marcas: Marca[] = elegidas.map((i) => ({
+      x: numero(zonas[i].x) ?? 0,
+      y: numero(zonas[i].y) ?? 0,
+      ancho: numero(zonas[i].width) ?? 5,
+      alto: numero(zonas[i].height) ?? 5,
+      etiqueta: String(i + 1),
+      unidad: '%',
+    }));
+    const conMarcas = imagenDe(p.image, marcas);
+    if (!conMarcas || !marcas.length) return [];
+    const numeros = [...elegidas].sort((x, y) => x - y).map((i) => i + 1);
+    return [parrafo([{ texto: 'Zonas que hay que pulsar: ', negrita: true }, { texto: numeros.join(', '), respuesta: true }]), { tipo: 'imagen', imagen: conMarcas }];
+  };
+
+  if (correctas.length) {
+    v.solucion = pintar(correctas);
+  } else if (zonas.length) {
+    // Sin índices no se sabe cuáles son las buenas: se marcan todas, como antes.
+    v.solucion = pintar(rango(zonas.length));
+    v.avisos.push('la solución no indica qué zonas hay que pulsar: se marcan todas');
+  }
+  if (!v.solucion.length) v.sinSolucion = 'No hay zonas definidas en el editor.';
+  anadirAlternativas(v, p, (valor) => pintar(zonasDe(valor)));
   return v;
 }
 
@@ -704,13 +872,49 @@ function vistaGenerica(a: Actividad, p: Pregunta): Vista {
     v.previa.push(...unicos.map((t) => parrafo(t, { vineta: 0 })));
   }
 
-  const solucion: string[] = [];
-  textosDe(valorValido(p), solucion);
-  if (solucion.length) v.solucion = [parrafo(respuesta(solucion.join(' · ')))];
-  else v.sinSolucion = 'No se ha podido interpretar la solución de este tipo de actividad.';
+  const pintar = (valor: unknown): Nodo[] => {
+    const solucion: string[] = [];
+    textosDe(valor, solucion);
+    return solucion.length ? [parrafo(respuesta(solucion.join(' · ')))] : [];
+  };
+  v.solucion = pintar(valorValido(p));
+  if (!v.solucion.length) v.sinSolucion = 'No se ha podido interpretar la solución de este tipo de actividad.';
+  anadirAlternativas(v, p, pintar);
 
   v.avisos.push(`tipo de actividad sin interpretar: ${a.tipo.clave ?? a.tipo.interno ?? 'desconocido'}`);
   return v;
+}
+
+// ---------------------------------------------------------------------------
+// Cómo compara la plataforma el texto que escribe el alumno.
+
+/** Tipos en los que el alumno escribe y la plataforma aplica `normalization`. */
+const CON_TEXTO_ESCRITO = new Set(['clozetext', 'shorttext', 'labelimagetextv2', 'crossword']);
+
+/**
+ * `normalization` del motor Lemonade: `accents`, `lower` y `spaces` a true
+ * (lo que pone el editor por defecto) significan que se distinguen acentos y
+ * mayúsculas y que los espacios de más cuentan como error; a false, que se
+ * ignoran. `isMath` compara como expresión matemática. Importa para revisar
+ * las alternativas: con mayúsculas indistintas, "Els" ya vale aunque solo
+ * figure "els".
+ */
+export function criterioCorreccion(p: Pregunta): string | null {
+  if (!p.normalization || typeof p.normalization !== 'object') return null;
+  const n = dict(p.normalization);
+  if (n.isMath === true) return 'Compara la respuesta como expresión matemática.';
+  const mayusculas = n.lower !== false;
+  const acentos = n.accents !== false;
+  const letras =
+    mayusculas && acentos
+      ? 'Distingue mayúsculas y acentos'
+      : !mayusculas && !acentos
+        ? 'No distingue mayúsculas ni acentos'
+        : mayusculas
+          ? 'Distingue mayúsculas, pero no acentos'
+          : 'Distingue acentos, pero no mayúsculas';
+  const espacios = n.spaces !== false ? 'los espacios de más cuentan como error' : 'ignora los espacios de más';
+  return `${letras}; ${espacios}.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -750,10 +954,12 @@ export function vistaDeActividad(a: Actividad): Vista {
     return v;
   }
 
-  const funcion = POR_TIPO[(a.tipo.interno ?? '').toLowerCase()] ?? vistaGenerica;
+  const interno = (a.tipo.interno ?? '').toLowerCase();
+  const funcion = POR_TIPO[interno] ?? vistaGenerica;
   try {
     const v = funcion(a, a.pregunta);
     if (!v.previa.length) v.previa = [nota('[SIN CONTENIDO]')];
+    if (CON_TEXTO_ESCRITO.has(interno)) v.correccion = criterioCorreccion(a.pregunta);
     return v;
   } catch (e) {
     // Un JSON inesperado no puede tumbar el libro entero: se vuelca en bruto.

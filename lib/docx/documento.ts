@@ -312,6 +312,26 @@ function bloqueActividad(e: EntradaDocumento, ctx: Contexto, opciones: OpcionesD
     if (vista.sinSolucion) {
       bloques.push(new Paragraph({ children: [new TextRun({ text: vista.sinSolucion, italics: true, color: COLOR_TENUE })] }));
     }
+    if (vista.correccion) {
+      bloques.push(
+        new Paragraph({
+          spacing: { before: 60 },
+          children: [
+            new TextRun({ text: 'Corrección del texto: ', bold: true, color: COLOR_TENUE }),
+            new TextRun({ text: vista.correccion, italics: true, color: COLOR_TENUE }),
+          ],
+        }),
+      );
+    }
+    if (vista.alternativas.length) {
+      bloques.push(titulo3('Soluciones alternativas'));
+      for (const alternativa of vista.alternativas) {
+        bloques.push(
+          new Paragraph({ spacing: { before: 120, after: 60 }, children: [new TextRun({ text: alternativa.titulo, bold: true })] }),
+          ...nodosAWord(alternativa.nodos, ctx),
+        );
+      }
+    }
     if (vista.respuestaModelo.length) bloques.push(titulo3('Respuesta modelo'), ...nodosAWord(vista.respuestaModelo, ctx));
   }
 

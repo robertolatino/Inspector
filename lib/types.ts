@@ -75,6 +75,12 @@ export interface ResultadoLibro {
   vacias: number;
   /** Actividades sin solución automática (corrección manual o sin definir). */
   sinSolucion: number;
+  /**
+   * Actividades con soluciones alternativas o con huecos que aceptan varias
+   * respuestas. Opcional: los libros guardados en el navegador antes de que
+   * existiera no lo traen.
+   */
+  conAlternativas?: number;
   /** Word en base64. null si no hay nada que descargar. */
   archivo: { nombre: string; base64: string } | null;
 }
@@ -100,3 +106,113 @@ export type MensajeStream<T, P = never> =
   | { type: 'parcial'; data: P }
   | { type: 'success'; data: T }
   | { type: 'error'; error: string };
+
+// ---------------------------------------------------------------------------
+// Revisión editorial con IA (`lib/ia/`, `app/api/analisis`).
+
+/** Qué tipo de problema es. El orden es el de los filtros de la interfaz. */
+export const CATEGORIAS_IA = {
+  solucion: 'Solución incorrecta o dudosa',
+  alternativas: 'Faltan o sobran soluciones alternativas',
+  instruccion: 'Instrucción que no encaja con la actividad',
+  ambiguedad: 'Enunciado ambiguo',
+  ortografia: 'Ortografía',
+  gramatica: 'Gramática',
+  puntuacion: 'Puntuación',
+  tratamiento: 'Tratamiento del alumno',
+  adecuacion: 'Adecuación a la edad',
+  coherencia: 'Incoherencia',
+  estilo: 'Estilo',
+  otro: 'Otro',
+} as const;
+export type CategoriaIA = keyof typeof CATEGORIAS_IA;
+
+export const GRAVEDADES_IA = { alta: 'Alta', media: 'Media', baja: 'Baja' } as const;
+export type GravedadIA = keyof typeof GRAVEDADES_IA;
+
+/** En qué parte de la actividad está el problema. */
+export const UBICACIONES_IA = {
+  enunciado: 'Enunciado',
+  ejercicio: 'Ejercicio',
+  solucion: 'Solución',
+  alternativas: 'Soluciones alternativas',
+  general: 'General',
+} as const;
+export type UbicacionIA = keyof typeof UBICACIONES_IA;
+
+/** Un problema que la IA ha encontrado en una actividad. */
+export interface HallazgoIA {
+  codigo: string;
+  guid: string;
+  /** Tipo de actividad legible ("Unir"). */
+  tipo: string;
+  /** Enlace al editor de la actividad en el backoffice. */
+  enlace: string;
+  ubicacion: UbicacionIA;
+  categoria: CategoriaIA;
+  gravedad: GravedadIA;
+  /** Texto original con el problema, copiado de la actividad. */
+  fragmento: string;
+  /** Texto corregido, o qué cambiar si no se arregla reescribiendo. */
+  sugerencia: string;
+  motivo: string;
+}
+
+export interface OpcionesAnalisis {
+  /** Curso o edad de los alumnos ("1.º de Primaria"), por si no viene en los metadatos. */
+  curso: string;
+  /** Criterios del libro de estilo u otras indicaciones del editor, en texto libre. */
+  instrucciones: string;
+  /** true = no se llama a la IA: se prepara el texto que se enviaría y se estima el coste. */
+  soloEstimar: boolean;
+}
+
+export const MAX_CARACTERES_INSTRUCCIONES = 20_000;
+const MAX_CARACTERES_CURSO = 200;
+
+/** Lee las opciones del análisis que manda el cliente, recortando lo que no tenga sentido. */
+export function leerOpcionesAnalisis(valor: unknown): OpcionesAnalisis {
+  const v = (valor && typeof valor === 'object' ? valor : {}) as Record<string, unknown>;
+  const texto = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
+  return {
+    curso: texto(v.curso, MAX_CARACTERES_CURSO),
+    instrucciones: texto(v.instrucciones, MAX_CARACTERES_INSTRUCCIONES),
+    soloEstimar: v.soloEstimar === true,
+  };
+}
+
+/** Resultado de cada tanda de actividades revisada (mensaje `parcial`). */
+export interface TandaRevisada {
+  hallazgos: HallazgoIA[];
+  /** Actividades revisadas en esta tanda (tengan o no hallazgos). */
+  revisadas: number;
+}
+
+export interface UsoIA {
+  entrada: number;
+  salida: number;
+  /** Tokens de entrada servidos desde la caché de prompts (más baratos). */
+  cacheLeida: number;
+  cacheEscrita: number;
+}
+
+/** Fin del análisis de un libro (mensaje `success`). */
+export interface FinAnalisis {
+  codigo: string;
+  /** Actividades del libro. */
+  actividades: number;
+  /** Actividades enviadas a revisar (las vacías no se envían). */
+  revisables: number;
+  /** Actividades que se revisaron de verdad (0 si `soloEstimar`). */
+  revisadas: number;
+  /** Actividades cuya tanda falló. */
+  conError: number;
+  modelo: string;
+  soloEstimar: boolean;
+  /** Tokens gastados, o los estimados si `soloEstimar`. */
+  uso: UsoIA;
+  /** En dólares (USD): según el uso real si se revisó, aproximado si `soloEstimar`. null si el modelo no tiene precio en `lib/ia/precios.ts`. */
+  coste: number | null;
+  /** Solo con `soloEstimar`: el texto que se enviaría a la IA, para descargarlo. */
+  texto?: string;
+}
