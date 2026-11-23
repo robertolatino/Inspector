@@ -57,19 +57,24 @@ Login → Extracción por código (uno o varios libros) → un Word por libro / 
 4. **Listado de códigos.** Devuelve el Excel (`GUID/ERP`, `Name`) de las
    actividades de un código padre.
 
-5. **Análisis IA.** Todavía no implementado; la vista es una maqueta.
+5. **Análisis IA.** Revisión editorial de un libro con Claude: cada actividad
+   se envía convertida a texto (la misma conversión que el Word) y vuelven los
+   problemas encontrados (solución, ortografía, instrucciones que no encajan
+   con la actividad digital...) con su corrección, para revisarlos en pantalla
+   o descargarlos en Excel. Admite el curso y los criterios del libro de estilo.
+   Sin clave de la API configurada en el servidor, solo estima el coste.
 
 Los resultados sobreviven a una recarga de la pestaña (los Word se guardan en
-IndexedDB), y cualquier ejecución en curso se puede cancelar.
+el navegador y se borran al cerrar sesión), y cualquier ejecución en curso se
+puede cancelar.
 
-Rendimiento medido en un libro real de 739 actividades: ~40 s con todo
-(vistas previas, imágenes y Word); ~12 s sin las vistas previas. Antes, más de
-30 minutos.
+Un libro real de 739 actividades tarda ~40 s con todo (vistas previas,
+imágenes y Word) y ~12 s sin las vistas previas.
 
 ## Desarrollo
 
-Requiere **Node ≥ 20.9** (los tests necesitan Node ≥ 22, que ejecuta TypeScript
-sin transpilador).
+Requiere **Node ≥ 20.9** (los tests necesitan Node ≥ 22.18, que ejecuta
+TypeScript sin transpilador).
 
 ```bash
 npm install
@@ -113,6 +118,7 @@ app/
   api/lote              Extracción por códigos padre (un Word por código)
   api/extractor         Extracción desde Excel (un Word)
   api/recolector        Listado de códigos (Excel)
+  api/analisis          Revisión editorial con IA de un libro
 components/             Vistas y piezas de interfaz
 hooks/
   useNdjsonStream       Único lector del stream de progreso
@@ -129,11 +135,13 @@ lib/
   docx/
     documento.ts        Nodos → Word
     imagenes.ts         Descarga, reducción y huecos numerados (sharp)
+  ia/                   Análisis IA: texto de cada actividad, prompt, tandas, coste
   publisher/
     api/                Cliente de la API (solo lectura), login y actividades
     capturas.ts         Vistas previas con el motor de la plataforma (Playwright)
     selectores.ts       Lo poco del publisher de lo que dependen las vistas previas
   session.ts, sello.ts  Cookie de sesión sellada (AES-256-GCM)
+  errores.ts            Qué errores se muestran al usuario y cuáles solo se registran
   plataformas.ts        Catálogo de plataformas; las URLs las decide el servidor
 proxy.ts                Puerta de entrada (no es la frontera de seguridad)
 tests/fixtures/         Actividades reales, una por tipo, para los tests
@@ -154,6 +162,6 @@ Notas para quien mantenga esto:
 
 ## Despliegue
 
-Cloud Run, con ajustes que no son los de por defecto (memoria, concurrencia 1,
-timeout). Está todo en [`DEPLOY.md`](DEPLOY.md), incluidos dos avisos que hay que
-leer antes de desplegar.
+Contenedor Docker en el servidor interno (`docker compose up -d --build`). Los
+requisitos, la configuración y las comprobaciones están en
+[`DEPLOY.md`](DEPLOY.md).

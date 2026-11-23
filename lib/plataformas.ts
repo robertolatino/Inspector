@@ -3,11 +3,9 @@ import type { PlataformaId } from './types';
 /**
  * Catálogo de plataformas.
  *
- * Importante: las URLs las decide **el servidor** a partir del id. Antes el
- * cliente enviaba `url_base` y el servidor tecleaba las credenciales del
- * usuario en la dirección que le dijeran — lo que además convertía el
- * contenedor en un proxy de navegación arbitraria. El cliente solo manda el id
- * (usa `nombre` para las etiquetas del desplegable).
+ * Las URLs las decide siempre **el servidor** a partir del id: el cliente solo
+ * manda el id (y usa `nombre` para el desplegable). Si pudiera mandar una URL,
+ * el servidor enviaría las credenciales del usuario a donde le dijeran.
  *
  * `urlApi` es la API REST que usa por debajo el propio backoffice: la SPA la
  * deriva quitando el primer subdominio (`publisher.edelvivesdigitalplus.com` →

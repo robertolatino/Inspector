@@ -3,7 +3,7 @@
  *
  * Una línea puede llegar troceada en muchos chunks de red: con los Word del
  * lote viajando en base64, una sola línea pesa varios MB. Partir el buffer
- * entero (`buffer.split('\n')`) en cada chunk era cuadrático; aquí solo se
+ * entero (`buffer.split('\n')`) en cada chunk sería cuadrático; aquí solo se
  * busca el salto de línea en lo que acaba de llegar.
  *
  * Función pura (sin React ni `fetch`) para poder testearla.

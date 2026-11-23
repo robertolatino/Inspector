@@ -354,9 +354,9 @@ export function AnalistaView({ iaDisponible }: { iaDisponible: boolean }) {
           </div>
         </div>
       ) : fin && !fin.soloEstimar && !ejecutando ? (
-        <Reposo icono="✅" texto="La IA no ha encontrado problemas en las actividades revisadas" />
+        <Reposo texto="La IA no ha encontrado problemas en las actividades revisadas" />
       ) : !ejecutando && !logs.length && !fin ? (
-        <Reposo icono="🔍" texto="Introduce el código padre de un libro para revisarlo con IA" />
+        <Reposo texto="Introduce el código padre de un libro para revisarlo con IA" />
       ) : null}
     </div>
   );

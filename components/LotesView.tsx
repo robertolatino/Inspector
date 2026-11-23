@@ -197,7 +197,7 @@ export function LotesView() {
       {libros.length ? (
         <ListaResultados libros={libros} nombreZip="Inspector_lote.zip" onLimpiar={limpiar} enCurso={enCurso} />
       ) : !enCurso && !logs.length ? (
-        <Reposo icono="📚" texto="Introduce uno o varios códigos padre para empezar" />
+        <Reposo texto="Introduce uno o varios códigos padre para empezar" />
       ) : null}
     </div>
   );

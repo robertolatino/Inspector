@@ -6,9 +6,8 @@ import { compactar, nodosATexto } from './texto.ts';
 /**
  * HTML del editor de actividades → nodos.
  *
- * Sustituye al pipeline `sanear` + `parseEnunciado` para la extracción por
- * API: además de párrafos, estilos y listas, entiende imágenes (se conservan
- * para incrustarlas en el Word), tablas de verdad, audio/vídeo (marcadores
+ * Además de párrafos, estilos y listas, entiende imágenes (se conservan para
+ * incrustarlas en el Word), tablas de verdad, audio/vídeo (marcadores
  * visibles) y los huecos `{{response}}` de las plantillas.
  *
  * No genera HTML: el resultado son datos, así que no hay nada que sanear. Las

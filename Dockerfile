@@ -1,14 +1,11 @@
-# Imagen multi-etapa: solo lo necesario para ejecutar llega a la imagen final.
-#
-# La anterior era una sola etapa que copiaba el repo entero, instalaba con
-# `npm install` (ignorando el lockfile), arrastraba las devDependencies y corría
-# como root. Además `output: 'standalone'` estaba configurado pero sin usar,
-# porque el arranque era `npm start`.
+# Imagen de Inspector en tres etapas: solo lo necesario para ejecutar llega a la
+# imagen final, que corre con el servidor mínimo de `output: 'standalone'` y sin
+# privilegios de root.
 
 # --- 1. Dependencias -------------------------------------------------------
-# npm ci respeta el lockfile: builds reproducibles.
-# Ojo: xlsx se instala desde cdn.sheetjs.com (la versión de npm tiene CVEs sin
-# arreglo), así que el build necesita salida a ese host.
+# `npm ci` respeta el lockfile: builds reproducibles.
+# xlsx se instala desde cdn.sheetjs.com (la versión de npm tiene vulnerabilidades
+# sin arreglo), así que el build necesita salida a ese host.
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -24,9 +21,8 @@ COPY . .
 RUN npm run build
 
 # --- 3. Ejecución ----------------------------------------------------------
-# La imagen oficial de Playwright ya trae Chromium y todas sus librerías del
-# sistema, así que no hace falta `playwright install --with-deps`. El tag debe
-# coincidir con la versión del paquete playwright del lockfile (1.65.0).
+# La imagen oficial de Playwright ya trae Chromium y sus librerías del sistema.
+# El tag debe coincidir con la versión de playwright del lockfile (1.65.0).
 FROM mcr.microsoft.com/playwright:v1.65.0-noble AS runner
 WORKDIR /app
 
@@ -35,14 +31,12 @@ ENV NODE_ENV=production \
     PORT=8080 \
     HOSTNAME=0.0.0.0
 
-COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 
-# pwuser viene en la imagen de Playwright. Nada de root.
+# pwuser viene en la imagen de Playwright.
 USER pwuser
 
 EXPOSE 8080
 
-# El servidor mínimo de `output: 'standalone'`, no `next start`.
 CMD ["node", "server.js"]

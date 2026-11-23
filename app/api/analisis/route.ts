@@ -7,9 +7,6 @@ import { ClienteApi } from '@/lib/publisher/api/cliente';
 import { leerSesion } from '@/lib/session';
 import { leerOpcionesAnalisis, type FinAnalisis, type TandaRevisada } from '@/lib/types';
 
-// Un libro grande son decenas de peticiones a la IA: sin esto la plataforma lo corta antes.
-export const maxDuration = 3600;
-
 /**
  * Revisión editorial con IA de un libro (un código padre).
  *

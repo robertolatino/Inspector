@@ -5,14 +5,12 @@ import { crearLectorLineas } from '@/lib/lectorLineas';
 import type { MensajeStream } from '@/lib/types';
 
 /**
- * Lector del stream NDJSON del servidor, compartido por todas las vistas.
+ * Lector del stream NDJSON del servidor, el único para todas las vistas.
  *
- * Existe por un bug concreto: había dos copias de este bucle y solo una
- * bufferizaba las líneas incompletas. Un chunk de red que cortara un JSON por
- * la mitad hacía desaparecer el mensaje `success` —el más grande y por tanto el
- * más propenso a partirse—, así que la terminal anunciaba N resultados y la
- * pantalla se quedaba vacía. Con un solo lector el fallo no puede reaparecer en
- * una vista y no en la otra. El partido de líneas está en `lib/lectorLineas`.
+ * Un mensaje puede llegar partido en varios chunks de red (sobre todo el
+ * `success`, que es el más grande): `lib/lectorLineas` recompone las líneas
+ * antes de leerlas. Tener un solo lector evita que una vista lo haga bien y
+ * otra no.
  *
  * `alParcial` recibe los resultados intermedios (p. ej. cada libro de un lote)
  * en cuanto llegan, sin esperar al final.
@@ -109,5 +107,5 @@ export function useNdjsonStream<T, P = never>() {
   /** Vacía la terminal (para vistas que encadenan varias peticiones con `conservarLogs`). */
   const vaciarLogs = useCallback(() => setLogs([]), []);
 
-  return { logs, error, ejecutando, ejecutar, cancelar, anotar, vaciarLogs, setError };
+  return { logs, error, ejecutando, ejecutar, cancelar, anotar, vaciarLogs };
 }

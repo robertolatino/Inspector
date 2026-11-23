@@ -113,6 +113,19 @@ function limpiarLista(clave: string) {
   operar('readwrite', (a) => a.delete(rango(clave))).catch(() => {});
 }
 
+/**
+ * Borra todos los Word guardados en este navegador. Se llama al cerrar sesión:
+ * en un equipo compartido no deben quedar los documentos del usuario anterior.
+ */
+export async function borrarLibrosGuardados(): Promise<void> {
+  // También las listas que se estén cargando, para que su lectura no las reponga.
+  for (const clave of new Set([...cache.keys(), ...cargando])) {
+    cache.set(clave, VACIO);
+    notificar(clave);
+  }
+  await operar('readwrite', (a) => a.clear()).catch(() => {});
+}
+
 export function useLibrosGuardados(clave: string) {
   const libros = useSyncExternalStore(
     useCallback((alCambiar: () => void) => suscribir(clave, alCambiar), [clave]),

@@ -7,8 +7,7 @@ import type { ClienteApi } from './cliente';
  *
  * El listado (`cms/contents`) ya trae, por cada actividad, el JSON completo de
  * la pregunta (enunciado, opciones y solución): un libro de 739 actividades se
- * descarga entero en 4 peticiones y ~5 s. Antes eran minutos de paginar la
- * tabla con un navegador, más 5-10 s por actividad para abrir su editor.
+ * descarga entero en 4 peticiones y ~5 s.
  */
 
 /** Tipo de contenido "pregunta" (actividad) en el backoffice. */

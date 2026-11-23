@@ -28,7 +28,7 @@ npm test                          # tests/**/*.test.ts via `node --test`
 node --test tests/vista.test.ts   # run a single test file
 ```
 
-Requires Node ≥ 20.9 to run the app; tests require Node ≥ 22 because they run TypeScript directly via
+Requires Node ≥ 20.9 to run the app; tests require Node ≥ 22.18 because they run TypeScript directly via
 `node --test` with no transpiler step (see `tsconfig.json`'s `allowImportingTsExtensions`). Modules that
 tests import (everything in `lib/actividad/`, the pure parts of `lib/ia/` — `preparar.ts`, `prompt.ts`,
 `precios.ts`, `esquema.ts` —, `lib/sello.ts`, `lib/lectorLineas.ts`) must use explicit
@@ -128,23 +128,27 @@ and cost with `precios.ts`, and return the text that would be sent); `app/page.t
 **Streaming progress (NDJSON).** Long extractions stream progress as newline-delimited JSON.
 `lib/ndjson.ts`'s `respuestaNdjson()` wraps a route handler's work in a `CanalNdjson` (log/parcial/exito/
 error/cancelado) and centralizes stream lifecycle (closing on `finally`, swallowing post-abort enqueues,
-turning thrown exceptions into an `error` message). Batches (`app/api/lote`) send each finished book as a
+turning thrown exceptions into an `error` message). Only `ErrorVisible` messages (`lib/errores.ts`) reach
+the user verbatim; any other exception becomes a generic message and is logged server-side, because
+Node/Playwright/sharp errors carry server paths and internal URLs. Throw an `ErrorVisible` (or a subclass:
+the publisher errors, `MotorVistaPreviaError`, `IAFatalError`...) for anything the user should read.
+Batches (`app/api/lote`) send each finished book as a
 `parcial` message with its Word in base64, so lines can be several MB: `lib/lectorLineas.ts` only scans
 the new chunk for `\n` (re-splitting the whole buffer was quadratic). `hooks/useNdjsonStream.ts` is the
 single client-side reader — use it for any new streaming view rather than writing another reader.
 
 **Batches have no user-facing limit.** `components/LotesView.tsx` splits the codes into tandas of
-`CODIGOS_POR_TANDA` (50, `lib/types.ts`) and sends one request per tanda, because a request can last at
-most one hour (`maxDuration` / Cloud Run timeout). The server also stops starting new books after a time
+`CODIGOS_POR_TANDA` (50, `lib/types.ts`) and sends one request per tanda, to keep each request bounded
+(about an hour). The server also stops starting new books after a time
 budget (`PRESUPUESTO_MS` in `app/api/lote/route.ts`) and returns the rest as `pendientes`, which the client
 puts at the front of the next tanda (`lib/tandas.ts`, unit-tested). Interrupted batches keep their Words
 and offer to resume the pending codes. The preview engine recycles its tabs every `RECICLAR_CADA`
 activities so long batches don't grow Chromium's memory.
 
 **Cancellation** is just `AbortController.abort()` client-side; the server sees the aborted
-`request.signal` (passed to API fetches) and stops; `lib/publisher/navegador.ts`'s `conNavegador()`
-guarantees Chromium closes in a `finally` (an earlier bug left orphaned Chromium processes eating
-~200-300 MB each until the container OOM'd).
+`request.signal` (passed to API fetches) and stops; `conMotorVistaPrevia()` (`lib/publisher/capturas.ts`)
+guarantees Chromium closes in a `finally` (an orphaned Chromium eats ~200-300 MB until the container
+OOMs). Any failure to start it (launch, page load, engine not found) becomes `MotorVistaPreviaError`.
 
 **Client-side persistence.** Small state goes to `sessionStorage` via `hooks/useEstadoPersistido.ts`.
 Generated Word files go to IndexedDB via `hooks/useLibrosGuardados.ts` (they're too big for
@@ -152,7 +156,8 @@ Generated Word files go to IndexedDB via `hooks/useLibrosGuardados.ts` (they're 
 Both use `useSyncExternalStore`, not effects, to avoid hydration mismatches. The ZIP is built client-side
 and streamed one book at a time (`lib/cliente/archivos.ts`, `fflate` `Zip` + `ZipPassThrough`, no
 recompression since `.docx` is already compressed); above ~400 MB it is written straight to disk with
-`showSaveFilePicker` when available, which must be the first `await` after the click.
+`showSaveFilePicker` when available, which must be the first `await` after the click. Logging out clears
+both (`borrarLibrosGuardados()`), so a shared computer doesn't keep the previous user's documents.
 
 **Platform catalog** (`lib/plataformas.ts`): the client only ever sends a `PlataformaId` (`'EPD' |
 'BYME'`); the server resolves every URL. Never let the client supply a URL directly — that previously
@@ -165,13 +170,21 @@ surprise. `esActividadRef` is the runtime guard used both client-side (reading t
 server-side — extra columns from a Tangerine export (`Position`, `Type`, `Page`, etc.) are filtered out.
 Excel input keeps the Excel's order; code input is sorted naturally by code.
 
+**Outbound requests from the server** are restricted because it runs inside the company network:
+`lib/docx/imagenes.ts` only downloads from the platform's hosts and S3 endpoints (not any
+`*.amazonaws.com`) and follows redirects manually, checking every hop.
+
 ## Deployment
 
-Runs on Cloud Run behind Firebase Hosting; see `DEPLOY.md` for the full rationale, but two things matter
-most for local changes:
+Runs as a Docker container (`compose.yaml`) on an internal company server, reached at
+`http://<IP>:8080` with no domain or certificate; see `DEPLOY.md`. Things that matter for code changes:
 
+- The session cookie is `Secure` in production unless `COOKIE_SECURE=false` (`lib/session.ts`), which
+  `compose.yaml` sets because the server is plain HTTP. Without it the browser drops the cookie.
+- `next.config.ts` force-includes `@img/*` (sharp's native libvips) and `playwright`/`playwright-core` in
+  the standalone trace of `/api/lote` and `/api/extractor`: the tracer misses them and those routes then
+  fail to load. A new route that uses sharp or Playwright needs the same entry. Verify with
+  `npm run build` and `node .next/standalone/server.js`, not just `npm run dev`.
+- `maxDuration` has no effect when self-hosting, so routes don't declare it.
 - `lib/publisher/navegador.ts` launches Chromium headless unless `PLAYWRIGHT_HEADFUL` is set — use the env
-  var for local debugging instead of editing the code (Cloud Run has no display).
-- Firebase Hosting buffers/times out long-polling responses around 60s, which breaks NDJSON streaming.
-  Any change to how progress is streamed should be checked against the Hosting path, not just a direct
-  Cloud Run URL.
+  var for local debugging instead of editing the code (the server has no display).

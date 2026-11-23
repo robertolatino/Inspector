@@ -1,8 +1,6 @@
 /**
- * Contratos de datos compartidos entre el servidor y el cliente.
- *
- * Antes cada ruta y cada `useState` declaraba `any[]`, así que un cambio en la
- * forma de los datos no lo detectaba nadie hasta que fallaba en pantalla.
+ * Contratos de datos compartidos entre el servidor y el cliente: un cambio en
+ * la forma de los datos es un error de tipos, no una sorpresa en pantalla.
  */
 
 export type PlataformaId = 'EPD' | 'BYME';
@@ -88,8 +86,8 @@ export interface ResultadoLibro {
 /**
  * Códigos que se mandan en cada petición del lote. No es un límite para el
  * usuario: si pega más, la interfaz los reparte en tandas sucesivas. Existe
- * porque cada petición puede durar como mucho una hora (`maxDuration` y el
- * timeout de Cloud Run).
+ * para que cada petición dure como mucho una hora aproximadamente (ver
+ * `PRESUPUESTO_MS` en `app/api/lote/route.ts`).
  */
 export const CODIGOS_POR_TANDA = 50;
 

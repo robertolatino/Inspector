@@ -3,6 +3,7 @@ import { normalizarActividad } from '../actividad/normalizar';
 import type { Actividad } from '../actividad/tipos';
 import { vistaDeActividad } from '../actividad/vista';
 import { mapConLimite } from '../concurrencia';
+import { ErrorVisible, mensajeParaUsuario } from '../errores';
 import { urlEditorActividad } from '../plataformas';
 import { listarActividadesPorCodigo } from '../publisher/api/actividades';
 import type { ClienteApi } from '../publisher/api/cliente';
@@ -97,7 +98,7 @@ export async function analizarLibro(ctx: ContextoAnalisis, codigo: string, opcio
 
     if (r.truncada || !r.respuesta) {
       // La respuesta no cupo: se revisa cada mitad por separado.
-      if (tanda.length === 1) throw new Error(`la revisión de ${tanda[0].actividad.codigo} no cabe en una respuesta`);
+      if (tanda.length === 1) throw new ErrorVisible(`La revisión de ${tanda[0].actividad.codigo} no cabe en una respuesta.`);
       ctx.log(`La respuesta de ${tanda.length} actividades se cortó por longitud: se divide en dos.`);
       const mitad = Math.ceil(tanda.length / 2);
       return [...(await revisar(tanda.slice(0, mitad))), ...(await revisar(tanda.slice(mitad)))];
@@ -108,7 +109,7 @@ export async function analizarLibro(ctx: ContextoAnalisis, codigo: string, opcio
     for (const { actividad: id, ...h } of r.respuesta.hallazgos) {
       const a = enTanda.has(id.trim()) ? porId.get(id.trim()) : undefined;
       if (!a) {
-        ctx.log(`[⚠️] La IA citó una actividad que no estaba en la tanda (id ${id}): se descarta ese hallazgo.`);
+        ctx.log(`Aviso: la IA citó una actividad que no estaba en la tanda (id ${id}); se descarta ese hallazgo.`);
         continue;
       }
       hallazgos.push({ codigo: a.codigo, guid: a.guid, tipo: a.tipo.etiqueta, enlace: urlEditorActividad(ctx.plataforma, a.guid), ...h });
@@ -138,7 +139,7 @@ export async function analizarLibro(ctx: ContextoAnalisis, codigo: string, opcio
         conError += tanda.length;
         terminadas++;
         console.error(`[analisis] ${rango}`, e);
-        ctx.log(`[❌] [${terminadas}/${tandas.length}] ${rango}: ${e instanceof Error ? e.message : String(e)}`);
+        ctx.log(`[${terminadas}/${tandas.length}] ${rango}: error. ${mensajeParaUsuario(e)}`);
       }
     },
     () => ctx.cancelado() || parada.fatal !== null,

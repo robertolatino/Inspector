@@ -1,131 +1,125 @@
 # Despliegue
 
-Inspector se despliega como contenedor en **Google Cloud Run**. La imagen la
-construye el [`Dockerfile`](Dockerfile) del repositorio: tres etapas, arranque
-con el servidor mínimo de `output: 'standalone'` y ejecución como `pwuser` (no
-root).
+Inspector se ejecuta como contenedor Docker en el servidor interno de la
+empresa y se usa desde el navegador en `http://<IP-del-servidor>:8080`.
 
-Lo que sigue es la parte que **no** está en el código y hay que configurar a mano.
+La imagen la construye el [`Dockerfile`](Dockerfile) (tres etapas, servidor
+mínimo de `output: 'standalone'`, usuario `pwuser` sin privilegios) y
+[`compose.yaml`](compose.yaml) fija cómo se arranca.
 
 ---
 
-## 1. Variables de entorno
+## 1. Requisitos del servidor
 
-| Variable | Obligatoria | Qué hace |
-| --- | --- | --- |
-| `SESSION_SECRET` | **Sí** | Clave con la que se sella la cookie de sesión (AES-256-GCM). Mínimo 32 caracteres. Si falta, la app falla al leer o escribir sesiones en lugar de degradar en silencio. |
-| `EXTRACTOR_CONCURRENCIA` | No (4) | Pestañas en paralelo al pintar las **vistas previas** (el resto de la extracción va por la API y no usa navegador). Subirlo acelera, pero cada pestaña consume RAM. |
-| `PORT` | No (8080) | Ya lo fija el Dockerfile; Cloud Run lo inyecta. |
-| `ANTHROPIC_API_KEY` | Para el **Análisis IA** | Clave de la API de Claude (se crea en [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)). Sin ella la pestaña solo estima el coste. Va en Secret Manager, como `SESSION_SECRET`. La API se factura aparte de las suscripciones de claude.ai. |
-| `IA_MODELO` | No (`claude-opus-5-5`) | Modelo de la revisión. Los precios con los que se calcula el coste en la terminal están en `lib/ia/precios.ts`. |
-| `IA_ESFUERZO` | No (`medium`) | `low` · `medium` · `high` · `xhigh` · `max`: más esfuerzo, revisión más profunda pero más cara y lenta. |
+- **Docker** con el plugin **Compose** (`docker compose version`).
+- **Memoria:** cada extracción con vistas previas abre un Chromium con 4
+  pestañas, que puede llegar a ~1 GB. Con 4 GB libres caben varias a la vez; si
+  va justo, baja `EXTRACTOR_CONCURRENCIA`.
+- **CPU:** 2 núcleos o más.
+- **Salida a internet:**
+  - Al construir la imagen: Docker Hub, `mcr.microsoft.com`, el registro de npm
+    y `cdn.sheetjs.com`.
+  - Al ejecutar: la API y la página pública del publisher
+    (`edelvivesdigitalplus.com`, `bymedigital.com`), las imágenes en S3
+    (`*.s3.*.amazonaws.com`) y, solo si se usa el Análisis IA, `api.anthropic.com`.
 
-Genera el secreto y guárdalo en **Secret Manager**, nunca como variable en claro:
+## 2. Primera instalación
+
+```bash
+git clone <url-del-repositorio> inspector-edv
+cd inspector-edv
+cp .env.example .env
+```
+
+Edita `.env` y rellena `SESSION_SECRET` con un valor aleatorio de al menos 32
+caracteres:
 
 ```bash
 openssl rand -base64 48
 ```
 
-```bash
-gcloud secrets create inspector-session-secret --data-file=-
-```
-
-Al desplegar, móntalo:
+Protege el archivo, que contiene secretos:
 
 ```bash
-gcloud run deploy inspector-edv-backend --set-secrets=SESSION_SECRET=inspector-session-secret:latest
+chmod 600 .env
 ```
 
-La clave de la API de Claude, igual (cuando se active el Análisis IA):
+Construye y arranca:
 
 ```bash
-gcloud secrets create inspector-anthropic-api-key --data-file=-
-gcloud run deploy inspector-edv-backend \
-  --set-secrets=SESSION_SECRET=inspector-session-secret:latest,ANTHROPIC_API_KEY=inspector-anthropic-api-key:latest
+docker compose up -d --build
 ```
 
-> Conviene darle a Inspector su propio *workspace* en la Claude Console con un
-> límite de gasto mensual: así una revisión de muchos libros no puede pasarse
-> del presupuesto.
+Inspector queda en `http://<IP-del-servidor>:8080` y se reinicia solo si el
+contenedor o el servidor se reinician.
 
-> Rotar `SESSION_SECRET` invalida todas las sesiones abiertas: los usuarios
-> tendrán que volver a entrar. No pasa nada más.
+## 3. Operación
 
-Para desarrollo local, crea un `.env.local` a partir de [`.env.example`](.env.example).
+| Tarea | Comando |
+| --- | --- |
+| Actualizar a la última versión | `git pull && docker compose up -d --build` |
+| Ver el registro | `docker compose logs -f inspector` |
+| Consumo de memoria y CPU | `docker stats inspector` |
+| Parar / arrancar | `docker compose stop` / `docker compose start` |
+| Borrar imágenes antiguas tras actualizar | `docker image prune` |
 
----
+El registro rota solo (3 archivos de 10 MB, ver `compose.yaml`).
 
-## 2. Ajustes de Cloud Run
+## 4. Variables de entorno
 
-Los datos salen de la API del publisher y no necesitan navegador; pero las
-**vistas previas** (activadas por defecto) abren un Chromium por petición con
-varias pestañas que cargan el motor de la plataforma, y de eso se derivan casi
-todos los ajustes:
+Van en `.env`, que nunca se versiona ni entra en la imagen.
 
-| Ajuste | Valor | Por qué |
+| Variable | Obligatoria | Qué hace |
 | --- | --- | --- |
-| Memoria | **≥ 2 GiB** | Chromium con varias pestañas no cabe cómodo en menos. |
-| CPU | **≥ 2 vCPU** | Por debajo de 2, el pool de pestañas se pelea por CPU y no gana nada. |
-| Concurrencia | **1** | Dos peticiones simultáneas en una instancia son dos Chromium: la tumban. Con 1, Cloud Run escala a lo ancho, que es lo correcto aquí. |
-| Timeout | **3600 s** | El valor por defecto son 300 s y un libro grande los pasa. Es también el máximo que admite Cloud Run. |
-| Región | `europe-west1` o `europe-southwest1` | Hoy está en `us-central1`; para un equipo en España es latencia regalada. |
+| `SESSION_SECRET` | **Sí** | Clave con la que se cifra la cookie de sesión (AES-256-GCM). Mínimo 32 caracteres. Si falta, el login falla y el motivo queda en el registro. Cambiarla cierra todas las sesiones abiertas. |
+| `COOKIE_SECURE` | Ya la fija `compose.yaml` | `false` para entrar por HTTP. Si algún día se sirve por HTTPS, quítala de `compose.yaml`. |
+| `ANTHROPIC_API_KEY` | Para el Análisis IA | Clave de la API de Claude ([platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)); se factura aparte de claude.ai. Sin ella, la pestaña solo estima el coste. Conviene darle a Inspector su propio *workspace* con límite de gasto mensual. |
+| `IA_MODELO` | No (`claude-opus-5-5`) | Modelo de la revisión. Los precios con los que se calcula el coste están en `lib/ia/precios.ts`. |
+| `IA_ESFUERZO` | No (`medium`) | `low` · `medium` · `high` · `xhigh` · `max`: más esfuerzo, revisión más profunda pero más cara y lenta. |
+| `EXTRACTOR_CONCURRENCIA` | No (4) | Pestañas de Chromium en paralelo para las vistas previas (máximo 8). Más es más rápido pero usa más memoria. |
 
-```bash
-gcloud run deploy inspector-edv-backend \
-  --region=europe-southwest1 \
-  --memory=2Gi \
-  --cpu=2 \
-  --concurrency=1 \
-  --timeout=3600
-```
+No definas `PLAYWRIGHT_HEADFUL` en el servidor: es solo para ver Chromium al
+depurar en local, y en el servidor no hay pantalla.
 
-Las rutas de scraping declaran `export const maxDuration = 3600`, pero eso solo
-le dice a Next que no corte: **el timeout de Cloud Run manda**, y si no lo subes
-la petición muere igual.
+## 5. Seguridad
 
----
+- **HTTP sin cifrar.** Sin dominio ni certificado, la contraseña del
+  backoffice y la cookie de sesión viajan sin cifrar por la red interna. Es
+  aceptable para un uso interno y puntual en una red de confianza. Si hace
+  falta cifrar, se puede poner delante un proxy con certificado propio (por
+  ejemplo, Caddy con `tls internal`, que funciona con una IP) y quitar
+  `COOKIE_SECURE` de `compose.yaml`.
+- **Solo red interna.** El puerto 8080 no debe ser accesible desde internet:
+  restríngelo en el firewall del servidor a la red de la oficina.
+- **Credenciales.** Inspector no guarda contraseñas: valida el login contra
+  el publisher y conserva solo el token, cifrado en una cookie `httpOnly`.
+  Nunca escribe en el publisher: su cliente de la API solo hace lecturas.
+- **Datos en el navegador.** Los Word generados se guardan en el navegador
+  para sobrevivir a una recarga y se borran al cerrar sesión. En un equipo
+  compartido, cierra sesión al terminar.
+- **Errores.** Al usuario solo le llegan mensajes pensados para él; los
+  detalles internos (rutas, trazas) quedan en el registro del contenedor.
+- **Análisis IA.** Si se configura `ANTHROPIC_API_KEY`, el texto de las
+  actividades revisadas se envía a la API de Anthropic.
 
-## 3. Aviso: Firebase Hosting y el streaming
+## 6. Comprobación después de desplegar
 
-[`firebase.json`](firebase.json) reescribe todo el tráfico a Cloud Run a través
-de Firebase Hosting. **Hay que comprobar que ese camino sirve**, porque Hosting
-impone un límite de en torno a 60 segundos a las peticiones que proxea y tiende
-a bufferizar la respuesta — dos cosas que rompen el progreso NDJSON en vivo, que
-es justamente la razón de ser de la terminal de la interfaz.
+1. `docker compose exec inspector whoami` devuelve `pwuser`, no `root`.
+2. En `http://<IP>:8080`, un login con credenciales correctas abre el panel;
+   con incorrectas aparece *"Usuario o contraseña incorrectos"* (o el motivo
+   que dé la plataforma), no un timeout.
+3. `curl -i -X POST http://<IP>:8080/api/recolector` responde `401`.
+4. Extrae un libro pequeño con "Toda la información": los mensajes de la
+   terminal llegan poco a poco, no todos de golpe al final, y el Word trae las
+   vistas previas como imagen.
+5. Al terminar, `docker stats inspector` muestra que la memoria vuelve a bajar.
+   Si no baja, quedan procesos de Chromium sin cerrar.
 
-Cómo verificarlo: lanza una recolección contra el dominio de Hosting y otra
-contra la URL directa de Cloud Run, y compara. Si los logs solo aparecen de
-golpe al final (o la petición se corta al minuto) por Hosting:
+## 7. Problemas frecuentes
 
-- **Solución inmediata:** acceder directamente a la URL de Cloud Run y dejar
-  Hosting solo para lo estático (o retirarlo).
-- **Si hace falta mantener Hosting delante:** entonces el scrape no puede vivir
-  dentro de la petición HTTP y hay que sacarlo a un job asíncrono con estado
-  persistido (Cloud Tasks / Cloud Run Jobs), que el front consulte por progreso.
-  Es el siguiente escalón de arquitectura, deliberadamente fuera del alcance
-  actual.
-
-Recuerda también actualizar la región del rewrite en `firebase.json` si mueves
-el servicio.
-
----
-
-## 4. Antes de desplegar: `headless`
-
-[`lib/publisher/navegador.ts`](lib/publisher/navegador.ts) lanza Chromium sin
-ventana salvo que exista la variable `PLAYWRIGHT_HEADFUL` (útil en local para
-ver cómo se pintan las vistas previas). **No la definas en Cloud Run**: no hay
-display.
-
----
-
-## 5. Comprobación después de desplegar
-
-1. `whoami` dentro del contenedor devuelve `pwuser`, no `root`.
-2. Login con credenciales correctas → panel. Con incorrectas → *"Usuario o
-   contraseña incorrectos"*, no un timeout.
-3. `curl -X POST https://<url>/api/recolector` sin cookie → `401`.
-4. Una recolección completa: los logs de la terminal llegan **goteando**, no de
-   golpe al final. Si llegan de golpe, algo está bufferizando (ver punto 3).
-5. Una extracción de ~20 actividades: comprobar en las métricas que la memoria
-   vuelve a bajar al terminar. Si no baja, hay Chromium huérfanos.
+| Síntoma | Causa probable |
+| --- | --- |
+| El login parece funcionar pero vuelve al formulario | La cookie exige HTTPS: falta `COOKIE_SECURE: "false"` en `compose.yaml`. |
+| "Error interno del servidor" | El detalle está en `docker compose logs inspector`. |
+| "Aviso: No se pudo preparar el motor de vista previa..." y Word sin vistas previas | El contenedor no llega a la página del publisher, o el backoffice ha cambiado (ver `lib/publisher/selectores.ts`). |
+| El build falla al instalar dependencias | Sin salida a `cdn.sheetjs.com` o al registro de npm. |

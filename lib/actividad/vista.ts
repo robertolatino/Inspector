@@ -7,10 +7,9 @@ import type { Actividad, Pregunta } from './tipos.ts';
  * Lo que se ve de una actividad, convertido a texto: la vista previa tal como
  * la ve el alumno (enunciado + ejercicio) y, aparte, la solución.
  *
- * Todo sale del JSON de la pregunta, no del DOM del editor. Eso es lo que
- * evita las palabras duplicadas de la extracción anterior: en el DOM, por
- * ejemplo, las palabras de "arrastrar y soltar" aparecían en la bandeja y otra
- * vez junto a cada hueco. Aquí cada pieza se pinta una vez, en su sitio.
+ * Todo sale del JSON de la pregunta, no del DOM del editor, para que cada
+ * pieza se pinte una vez y en su sitio: en el DOM, por ejemplo, las palabras
+ * de "arrastrar y soltar" aparecen en la bandeja y otra vez junto a cada hueco.
  *
  * Cada tipo de plantilla tiene su función; un tipo desconocido no se pierde:
  * se vuelca el texto que haya y se avisa (ver `vistaGenerica`).
@@ -829,7 +828,7 @@ function vistaSeleccionaParaDescubrir(_a: Actividad, p: Pregunta): Vista {
   if (correctas.length) {
     v.solucion = pintar(correctas);
   } else if (zonas.length) {
-    // Sin índices no se sabe cuáles son las buenas: se marcan todas, como antes.
+    // Sin índices no se sabe cuáles son las buenas: se marcan todas.
     v.solucion = pintar(rango(zonas.length));
     v.avisos.push('la solución no indica qué zonas hay que pulsar: se marcan todas');
   }

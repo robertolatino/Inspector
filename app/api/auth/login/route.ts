@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
+import { mensajeParaUsuario } from '@/lib/errores';
 import { esPlataformaId } from '@/lib/plataformas';
 import { iniciarSesion } from '@/lib/publisher/api/auth';
 import { CredencialesInvalidasError, SesionActivaError } from '@/lib/publisher/errores';
 import { guardarSesion, SesionDemasiadoGrandeError } from '@/lib/session';
-
-export const maxDuration = 60;
 
 /**
  * Valida las credenciales contra la API del publisher y sella la sesión.
@@ -43,11 +42,8 @@ export async function POST(request: Request) {
     if (e instanceof SesionDemasiadoGrandeError) {
       return NextResponse.json({ error: e.message }, { status: 413 });
     }
-    // Fallo de la plataforma o de red, no del usuario.
+    // Fallo de la plataforma, de la red o de la configuración del servidor, no del usuario.
     console.error('[login]', e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'No se pudo iniciar sesión.' },
-      { status: 502 },
-    );
+    return NextResponse.json({ error: mensajeParaUsuario(e) }, { status: 502 });
   }
 }

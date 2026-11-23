@@ -1,3 +1,4 @@
+import { ErrorVisible, mensajeParaUsuario } from './errores';
 import type { MensajeStream } from './types';
 
 /**
@@ -18,10 +19,11 @@ export interface CanalNdjson<T, P = never> {
  * Envuelve un trabajo largo en una respuesta NDJSON (una línea de JSON por
  * mensaje).
  *
- * Centralizarlo aquí resuelve tres cosas que antes estaban copiadas —y a medias—
- * en cada ruta: el `finally` que cierra el stream, ignorar los envíos posteriores
- * a un abort (`enqueue` lanzaría y taparía el error real) y convertir cualquier
- * excepción en un mensaje de error legible en lugar de un stream cortado.
+ * Centraliza tres cosas que toda ruta larga necesita: el `finally` que cierra
+ * el stream, ignorar los envíos posteriores a un abort (`enqueue` lanzaría y
+ * taparía el error real) y convertir cualquier excepción en un mensaje de error
+ * en lugar de un stream cortado. Al usuario solo le llega el texto de los
+ * `ErrorVisible`; el resto se registra en el servidor (ver `lib/errores.ts`).
  */
 export function respuestaNdjson<T, P = never>(
   signal: AbortSignal,
@@ -53,7 +55,8 @@ export function respuestaNdjson<T, P = never>(
       try {
         await trabajo(canal);
       } catch (e) {
-        canal.error(e instanceof Error ? e.message : String(e));
+        if (!(e instanceof ErrorVisible) && !signal.aborted) console.error('[stream]', e);
+        canal.error(mensajeParaUsuario(e));
       } finally {
         if (!cerrado) {
           cerrado = true;

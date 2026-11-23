@@ -58,7 +58,7 @@ async function construirLibro(
   // Vista previa y solución (solo modo completo).
   const completo = opciones.modo === 'completo';
   const vistas: (Vista | null)[] = completo ? actividades.map(vistaDeActividad) : actividades.map(() => null);
-  const avisos = actividades.flatMap((a, i) => (vistas[i]?.avisos ?? []).map((aviso) => `[⚠️] ${a.codigo}: ${aviso}`));
+  const avisos = actividades.flatMap((a, i) => (vistas[i]?.avisos ?? []).map((aviso) => `Aviso en ${a.codigo}: ${aviso}`));
   avisos.slice(0, MAX_AVISOS_LOG).forEach(ctx.log);
   if (avisos.length > MAX_AVISOS_LOG) ctx.log(`... y ${avisos.length - MAX_AVISOS_LOG} avisos más.`);
   const sinSolucion = vistas.filter((v) => v && !v.solucion.length).length;
@@ -74,7 +74,7 @@ async function construirLibro(
     } catch (e) {
       // En "solo vistas previas" la imagen es todo el contenido: sin ella no hay libro.
       if (!completo || !(e instanceof MotorVistaPreviaError)) throw e;
-      ctx.log(`[⚠️] ${e.message}. El Word se genera sin las imágenes de vista previa.`);
+      ctx.log(`Aviso: ${e.message}. El Word se genera sin las imágenes de vista previa.`);
       return new Map();
     }
   };
@@ -158,7 +158,7 @@ export async function extraerPorGuids(
         return null;
       });
       leidas++;
-      if (!contenido) ctx.log(`[❌] No se encontró ${ref.Name} (${ref['GUID/ERP']}).`);
+      if (!contenido) ctx.log(`No se encontró ${ref.Name} (${ref['GUID/ERP']}).`);
       else if (leidas % 50 === 0) ctx.log(`${leidas}/${refs.length} actividades leídas...`);
       return contenido;
     },

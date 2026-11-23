@@ -4,10 +4,7 @@ import { claveDeError, CredencialesInvalidasError, ErrorApi, SesionActivaError }
 
 /**
  * Login contra la API del publisher, igual que el formulario del backoffice.
- *
- * Sustituye al login con Playwright (abrir Chromium, teclear, esperar al
- * menú): ahora es una petición HTTP de un segundo. Lo que se guarda en la
- * sesión de Inspector es el token, no la contraseña.
+ * Lo que se guarda en la sesión de Inspector es el token, no la contraseña.
  *
  * La plataforma solo admite **una sesión activa por cuenta**: si el usuario
  * tiene el backoffice abierto, el login falla con `ACTIVE_SESSION_EXISTS` y
@@ -60,13 +57,19 @@ export async function iniciarSesion(
   };
   if (forzar) cuerpo.force_login = true;
 
-  const respuesta = await fetch(new URL('login', urlApiDe(plataforma)), {
-    method: 'POST',
-    headers: cabeceras(plataforma),
-    body: JSON.stringify(cuerpo),
-    signal: AbortSignal.timeout(20_000),
-    cache: 'no-store',
-  });
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(new URL('login', urlApiDe(plataforma)), {
+      method: 'POST',
+      headers: cabeceras(plataforma),
+      body: JSON.stringify(cuerpo),
+      signal: AbortSignal.timeout(20_000),
+      cache: 'no-store',
+    });
+  } catch (e) {
+    console.error('[login] sin respuesta de la plataforma', e);
+    throw new ErrorApi('No se pudo contactar con la plataforma. Inténtalo de nuevo en unos minutos.', 0);
+  }
 
   const datos: unknown = await respuesta.json().catch(() => null);
   const token = (datos as { data?: { token?: unknown } } | null)?.data?.token;

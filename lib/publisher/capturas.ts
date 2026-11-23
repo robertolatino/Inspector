@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page } from 'playwright';
 import type { Actividad } from '../actividad/tipos';
 import type { ImagenLista } from '../docx/imagenes';
+import { ErrorVisible } from '../errores';
 import { urlBaseDe } from '../plataformas';
 import type { PlataformaId } from '../types';
 import { crearContexto, lanzarNavegador } from './navegador';
@@ -8,11 +9,8 @@ import { PETICIONES_BLOQUEADAS, SELECTORES } from './selectores';
 
 /**
  * Vista previa de cada actividad como imagen, pintada con el **propio motor
- * de la plataforma** ("Lemonade"), sin entrar en el backoffice.
- *
- * Antes se abría cada actividad en el visor del backoffice con la sesión del
- * usuario: lento (una navegación por actividad) y frágil (el backoffice solo
- * admite una sesión por cuenta y exige más estado que el token). Ahora:
+ * de la plataforma** ("Lemonade"), sin entrar en el backoffice (que solo admite
+ * una sesión por cuenta y exige más estado que el token):
  *
  * 1. Se abre una página pública del publisher (la de login, sin sesión), que
  *    carga todo el JavaScript de la aplicación, motor de actividades incluido.
@@ -21,8 +19,7 @@ import { PETICIONES_BLOQUEADAS, SELECTORES } from './selectores';
  *    el backoffice (es el mismo código), sin pedir nada más a la plataforma.
  * 3. Se pintan por tandas en varias pestañas y se captura cada una.
  *
- * Medido: un libro de 736 actividades en ~30 s (4 pestañas), sin login ni
- * navegación por el backoffice.
+ * Un libro de 736 actividades tarda ~30 s con 4 pestañas.
  */
 
 const ANCHO_PREVIA = 860;
@@ -40,8 +37,11 @@ const CONCURRENCIA_POR_DEFECTO = 4;
 /** Actividades que pinta una pestaña antes de cambiarla por una limpia. */
 const RECICLAR_CADA = 2_000;
 
-/** El motor de la plataforma no se pudo preparar (p. ej. tras un cambio en el backoffice). */
-export class MotorVistaPreviaError extends Error {
+/**
+ * El motor de la plataforma no se pudo preparar: Chromium no arranca, la
+ * página del publisher no carga o ha cambiado tras una actualización.
+ */
+export class MotorVistaPreviaError extends ErrorVisible {
   constructor(motivo: string) {
     super(`No se pudo preparar el motor de vista previa de la plataforma: ${motivo}`);
     this.name = 'MotorVistaPreviaError';
@@ -308,7 +308,12 @@ export class MotorVistaPrevia {
         this.usos = Array(n).fill(0);
         log(`Preparando el motor de vista previa de la plataforma (${n} pestañas)...`);
         return Promise.all(Array.from({ length: n }, () => abrirPestana(contexto, this.plataforma)));
-      })();
+      })().catch((e: unknown) => {
+        if (e instanceof MotorVistaPreviaError) throw e;
+        // Los errores de Playwright incluyen rutas y URLs: el detalle, solo en el registro.
+        console.error('[vista previa]', e);
+        throw new MotorVistaPreviaError('no se pudo abrir el navegador o cargar la página de la plataforma');
+      });
     }
     return this.pestanas;
   }
@@ -382,7 +387,7 @@ export class MotorVistaPrevia {
       }),
     );
 
-    if (fallidas) log(`[⚠️] ${fallidas} actividad(es) sin vista previa: el motor de la plataforma no las pudo pintar.`);
+    if (fallidas) log(`Aviso: ${fallidas} actividad(es) sin vista previa; el motor de la plataforma no las pudo pintar.`);
     return resultado;
   }
 

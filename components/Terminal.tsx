@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Terminal de progreso con auto-scroll. Antes estaba duplicada en las vistas.
+ * Terminal de progreso con auto-scroll.
  * `activa = false` la deja como registro de la última ejecución (sin cursor).
  */
 export function Terminal({ logs, activa = true }: { logs: string[]; activa?: boolean }) {

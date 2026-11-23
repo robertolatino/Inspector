@@ -1,0 +1,24 @@
+# Inspector en el servidor interno. Ver DEPLOY.md.
+#
+#   cp .env.example .env    (y rellena SESSION_SECRET)
+#   docker compose up -d --build
+services:
+  inspector:
+    build: .
+    image: inspector-edv
+    container_name: inspector
+    restart: unless-stopped
+    # Recoge los procesos de Chromium que terminan; sin esto quedan como zombis.
+    init: true
+    env_file: .env
+    environment:
+      # Se entra por http://IP:8080, sin certificado: la cookie de sesión no puede
+      # exigir HTTPS o el navegador la descarta. Quítalo si se sirve por HTTPS.
+      COOKIE_SECURE: "false"
+    ports:
+      - "8080:8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -6,9 +6,6 @@ import { conMotorVistaPrevia } from '@/lib/publisher/capturas';
 import { leerSesion } from '@/lib/session';
 import { esActividadRef, leerOpciones, type ResultadoLibro } from '@/lib/types';
 
-// La extracción vive dentro de la petición: sin esto la plataforma la corta antes de terminar.
-export const maxDuration = 3600;
-
 /** Tope defensivo: nadie revisa 5.000 actividades de una vez a mano. */
 const MAX_ACTIVIDADES = 5000;
 

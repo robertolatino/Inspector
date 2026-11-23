@@ -7,14 +7,7 @@ import { ClienteApi } from '@/lib/publisher/api/cliente';
 import { leerSesion } from '@/lib/session';
 import type { ActividadRef } from '@/lib/types';
 
-export const maxDuration = 300;
-
-/**
- * Listado de las actividades de un código padre, para el Excel (GUID + código).
- *
- * Antes recorría la tabla del backoffice con un navegador, página a página;
- * ahora son unas pocas peticiones a la API.
- */
+/** Listado de las actividades de un código padre, para el Excel (GUID + código). */
 export async function POST(request: Request) {
   const sesion = await leerSesion();
   if (!sesion) {

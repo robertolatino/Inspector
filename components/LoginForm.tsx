@@ -7,11 +7,9 @@ import type { PlataformaId } from '@/lib/types';
 import { Aviso } from './Aviso';
 
 /**
- * Formulario de acceso.
- *
- * A diferencia del anterior, este login valida de verdad: el servidor intenta
- * entrar en el publisher con las credenciales y solo entonces abre sesión. La
- * contraseña se envía una vez y no se guarda en ningún estado de React.
+ * Formulario de acceso. El servidor comprueba las credenciales contra el
+ * publisher antes de abrir sesión; la contraseña solo viaja en esa petición y
+ * el servidor no la guarda.
  */
 export function LoginForm() {
   const router = useRouter();

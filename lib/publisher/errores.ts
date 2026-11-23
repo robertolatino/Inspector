@@ -1,10 +1,12 @@
+import { ErrorVisible } from '../errores';
+
 /**
  * Errores de la conversación con el publisher que la interfaz trata de forma
  * distinta a un fallo genérico.
  */
 
 /** La plataforma rechazó usuario/contraseña. */
-export class CredencialesInvalidasError extends Error {
+export class CredencialesInvalidasError extends ErrorVisible {
   constructor(mensaje = 'Usuario o contraseña incorrectos.') {
     super(mensaje);
     this.name = 'CredencialesInvalidasError';
@@ -15,7 +17,7 @@ export class CredencialesInvalidasError extends Error {
  * La cuenta ya tiene una sesión abierta (el backoffice solo permite una). Si
  * se fuerza el login, la otra sesión se cierra.
  */
-export class SesionActivaError extends Error {
+export class SesionActivaError extends ErrorVisible {
   constructor() {
     super(
       'Ya tienes una sesión abierta en el backoffice con esta cuenta. Si continúas, esa sesión se cerrará.',
@@ -25,7 +27,7 @@ export class SesionActivaError extends Error {
 }
 
 /** El token ya no vale (caducado, o revocado por un login en otro sitio). */
-export class SesionCaducadaError extends Error {
+export class SesionCaducadaError extends ErrorVisible {
   constructor(mensaje = 'La sesión con la plataforma ha caducado. Vuelve a iniciar sesión.') {
     super(mensaje);
     this.name = 'SesionCaducadaError';
@@ -33,7 +35,7 @@ export class SesionCaducadaError extends Error {
 }
 
 /** Respuesta de error de la API que no encaja en los casos anteriores. */
-export class ErrorApi extends Error {
+export class ErrorApi extends ErrorVisible {
   readonly status: number;
   readonly clave: string | null;
 

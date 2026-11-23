@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { ErrorVisible } from './errores';
 import { abrir, sellar, type Sesion } from './sello';
 
 /**
@@ -24,13 +25,23 @@ const MAX_TROZOS = 3;
 const DURACION_SEGUNDOS = 8 * 60 * 60;
 
 /**
+ * En producción la cookie solo viaja por HTTPS (`Secure`). `COOKIE_SECURE=false`
+ * lo desactiva para un servidor interno al que se entra por `http://IP:puerto`:
+ * el navegador descarta una cookie `Secure` recibida por HTTP y el login no
+ * llegaría a funcionar.
+ */
+function cookieSegura(): boolean {
+  return process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'false';
+}
+
+/**
  * La sesión de la plataforma no cabe en cookies.
  *
  * Se lanza en lugar de escribir un encabezado que haría que el servidor
  * rechazara con 431 todas las peticiones siguientes, incluida la de cargar la
- * página: la aplicación quedaba inutilizable hasta borrar las cookies a mano.
+ * página: la aplicación quedaría inutilizable hasta borrar las cookies a mano.
  */
-export class SesionDemasiadoGrandeError extends Error {
+export class SesionDemasiadoGrandeError extends ErrorVisible {
   constructor(readonly bytes: number) {
     super(
       `La sesión de la plataforma ocupa ${bytes} bytes y no cabe en cookies ` +
@@ -67,7 +78,7 @@ export async function guardarSesion(sesion: Sesion): Promise<void> {
   const store = await cookies();
   const opciones = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: cookieSegura(),
     sameSite: 'strict' as const,
     path: '/',
     maxAge: Math.max(60, Math.min(DURACION_SEGUNDOS, restante)),

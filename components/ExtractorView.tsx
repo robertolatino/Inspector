@@ -131,7 +131,7 @@ export function ExtractorView() {
       {libros.length ? (
         <ListaResultados libros={libros} nombreZip="Inspector_excel.zip" onLimpiar={limpiar} />
       ) : !ejecutando && !logs.length ? (
-        <Reposo icono="📝" texto="Carga un Excel de actividades" />
+        <Reposo texto="Carga un Excel de actividades" />
       ) : null}
     </div>
   );

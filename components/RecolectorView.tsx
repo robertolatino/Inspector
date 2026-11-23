@@ -11,7 +11,7 @@ import { Terminal } from './Terminal';
 /** Referencia estable: `useEstadoPersistido` compara identidades. */
 const SIN_CODIGOS: ActividadRef[] = [];
 
-/** Paso 1: buscar un código padre de libro y recolectar sus actividades. */
+/** Listado de códigos: las actividades de un código padre, para descargarlas en Excel. */
 export function RecolectorView() {
   const [codigoPadre, setCodigoPadre] = useState('');
   const [codigos, setCodigos] = useEstadoPersistido<ActividadRef[]>(
@@ -83,10 +83,8 @@ export function RecolectorView() {
       {ejecutando ? (
         <Terminal logs={logs} />
       ) : codigos.length === 0 && logs.length > 0 ? (
-        // Terminó pero no encontró nada: antes esto se veía IGUAL que "aún no
-        // has buscado", así que parecía que el botón de descarga había
-        // desaparecido. Se muestra el aviso y se conserva la terminal de esa
-        // ejecución para poder ver por qué no hubo resultados.
+        // Terminó sin resultados: se distingue de "aún no has buscado" y se
+        // conserva la terminal para poder ver por qué.
         <div className="space-y-6">
           <div className="border-2 border-dashed border-amber-300 bg-amber-50 rounded-lg p-6 text-center text-amber-700">
             No se ha encontrado ninguna actividad para el código introducido.
@@ -104,10 +102,9 @@ export function RecolectorView() {
 
             <button
               onClick={descargarExcel}
-              className="bg-emerald-600 text-white px-6 py-2 rounded-md font-medium hover:bg-emerald-700 transition-colors shadow-sm flex items-center space-x-2"
+              className="bg-emerald-600 text-white px-6 py-2 rounded-md font-medium hover:bg-emerald-700 transition-colors shadow-sm"
             >
-              <span className="text-lg">📊</span>
-              <span>Descargar Excel</span>
+              Descargar Excel
             </button>
           </div>
 
@@ -129,7 +126,7 @@ export function RecolectorView() {
           </div>
         </div>
       ) : (
-        <Reposo icono="🔍" texto="Introduce un código para comenzar la recolección" />
+        <Reposo texto="Introduce un código para comenzar la recolección" />
       )}
     </div>
   );

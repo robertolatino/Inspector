@@ -5,7 +5,8 @@
  * comprobado en EPD en noviembre de 2026). Se fija aquí en lugar de pedirlo en
  * cada extracción porque cambia muy poco y así la conversión es una función
  * pura que se puede testear. Un tipo que no esté en la lista no rompe nada: se
- * muestra con su clave interna y se avisa en el log (ver `etiquetaTipo`).
+ * muestra con su clave interna y se avisa en el log (ver `vistaGenerica` en
+ * `vista.ts`).
  *
  * La clave (`multipleChoice.Single`...) sale de los campos `editorType` y
  * `editorSubtype` del JSON de cada actividad, que coinciden con el `name` del

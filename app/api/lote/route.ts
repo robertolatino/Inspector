@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { leerCodigos } from '@/lib/actividad/codigos';
+import { mensajeParaUsuario } from '@/lib/errores';
 import { extraerPorCodigo, type ContextoExtraccion } from '@/lib/extraccion';
 import { respuestaNdjson } from '@/lib/ndjson';
 import { ClienteApi } from '@/lib/publisher/api/cliente';
@@ -8,14 +9,11 @@ import { SesionCaducadaError } from '@/lib/publisher/errores';
 import { leerSesion } from '@/lib/session';
 import { CODIGOS_POR_TANDA, leerOpciones, type FinTanda, type ResultadoLibro } from '@/lib/types';
 
-// La extracción vive dentro de la petición: sin esto la plataforma la corta antes de terminar.
-export const maxDuration = 3600;
-
 /**
  * Pasado este tiempo no se empieza ningún libro más: los que falten vuelven
- * al navegador como `pendientes` y van en la tanda siguiente. Deja margen
- * hasta la hora de `maxDuration` para terminar el libro en curso, que con
- * vistas previas puede llevar unos minutos si es muy grande.
+ * al navegador como `pendientes` y van en la tanda siguiente. Así ninguna
+ * petición pasa de una hora aproximadamente, contando con que el libro en
+ * curso puede llevar aún unos minutos si es muy grande.
  */
 const PRESUPUESTO_MS = 45 * 60 * 1000;
 
@@ -83,8 +81,8 @@ export async function POST(request: Request) {
         } catch (e) {
           if (e instanceof SesionCaducadaError || canal.cancelado()) throw e;
           console.error(`[lote] ${codigo}`, e);
-          const mensaje = e instanceof Error ? e.message : String(e);
-          canal.log(`[❌] ${codigo}: ${mensaje}`);
+          const mensaje = mensajeParaUsuario(e);
+          canal.log(`Error en ${codigo}: ${mensaje}`);
           resultado = { codigo, estado: 'error', error: mensaje, actividades: 0, porTipo: {}, vacias: 0, sinSolucion: 0, archivo: null };
         }
 

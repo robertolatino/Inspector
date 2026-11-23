@@ -2,9 +2,11 @@ node_modules
 .next
 out
 build
+coverage
 .git
 .env*
 .claude
+.claudeignore
 tests
 README.md
 DEPLOY.md
@@ -12,5 +14,5 @@ AGENTS.md
 CLAUDE.md
 Dockerfile
 .dockerignore
-firebase.json
+compose.yaml
 *.tsbuildinfo

@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { ErrorVisible } from '../errores';
 import type { UsoIA } from '../types';
 import { esquemaRevision, type RespuestaRevision } from './esquema';
 import { INSTRUCCIONES_REVISION, mensajeRevision } from './prompt';
@@ -7,8 +8,8 @@ import { INSTRUCCIONES_REVISION, mensajeRevision } from './prompt';
 /**
  * Llamada a la API de Claude para revisar una tanda de actividades.
  *
- * La clave va en `ANTHROPIC_API_KEY` (Secret Manager en Cloud Run, `.env.local`
- * en local). Sin ella la revisión no está disponible, pero "Solo estimar el
+ * La clave va en `ANTHROPIC_API_KEY` (`.env` en el servidor, `.env.local` en
+ * desarrollo). Sin ella la revisión no está disponible, pero "Solo estimar el
  * coste" sí, porque no llama a la API.
  */
 
@@ -39,7 +40,7 @@ export function configuracionIA(): ConfiguracionIA {
  * Error que no se arregla reintentando (clave inválida, sin saldo, modelo que
  * no existe): detiene el análisis entero en lugar de fallar tanda a tanda.
  */
-export class IAFatalError extends Error {}
+export class IAFatalError extends ErrorVisible {}
 
 export function crearClienteIA(): Anthropic {
   // Lee ANTHROPIC_API_KEY. Los 429, 5xx y cortes de red los reintenta el SDK.
@@ -94,6 +95,10 @@ export async function revisarTanda(
     }
     // 400: petición mal formada o sin saldo ("Your credit balance is too low...").
     if (e instanceof Anthropic.BadRequestError) throw new IAFatalError(`La API de Claude ha rechazado la petición: ${e.message}`);
+    // 429, 5xx o sin conexión, ya reintentados por el SDK. Una cancelación se propaga tal cual.
+    if (e instanceof Anthropic.APIError && !(e instanceof Anthropic.APIUserAbortError)) {
+      throw new ErrorVisible(`La API de Claude no ha respondido (${e.status ?? 'sin conexión'}).`);
+    }
     throw e;
   }
 
@@ -104,7 +109,7 @@ export async function revisarTanda(
     cacheEscrita: mensaje.usage.cache_creation_input_tokens ?? 0,
   };
 
-  if (mensaje.stop_reason === 'refusal') throw new Error('La IA no ha querido revisar esta tanda.');
+  if (mensaje.stop_reason === 'refusal') throw new ErrorVisible('La IA no ha querido revisar esta tanda.');
   if (mensaje.stop_reason === 'max_tokens') return { respuesta: null, truncada: true, uso };
 
   const texto = mensaje.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
@@ -112,9 +117,9 @@ export async function revisarTanda(
   try {
     json = JSON.parse(texto);
   } catch {
-    throw new Error('La respuesta de la IA no es JSON válido.');
+    throw new ErrorVisible('La respuesta de la IA no es JSON válido.');
   }
   const leido = esquemaRevision.safeParse(json);
-  if (!leido.success) throw new Error('La respuesta de la IA no tiene el formato esperado.');
+  if (!leido.success) throw new ErrorVisible('La respuesta de la IA no tiene el formato esperado.');
   return { respuesta: leido.data, truncada: false, uso };
 }

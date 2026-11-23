@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { borrarLibrosGuardados } from '@/hooks/useLibrosGuardados';
 import { PLATAFORMAS } from '@/lib/plataformas';
 import type { PlataformaId } from '@/lib/types';
 import { AnalistaView } from './AnalistaView';
@@ -33,8 +34,10 @@ export function Dashboard({
   const actual = VISTAS.find((v) => v.id === vista) ?? VISTAS[0];
 
   const salir = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    // Primero lo local: en un equipo compartido no deben quedar los resultados de esta sesión.
     sessionStorage.clear();
+    await borrarLibrosGuardados();
+    await fetch('/api/auth/logout', { method: 'POST' });
     router.refresh();
   };
 
@@ -79,11 +82,7 @@ export function Dashboard({
         <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8">
           <h2 className="text-xl font-semibold text-slate-800">{actual.titulo}</h2>
 
-          {/*
-            La plataforma se muestra, no se elige: se fija al iniciar sesión.
-            El selector que había aquí permitía cambiarla a media sesión, lo que
-            dejaba la sesión del publisher apuntando a la plataforma equivocada.
-          */}
+          {/* La plataforma se fija al iniciar sesión: aquí solo se muestra. */}
           <div className="flex items-center space-x-4">
             <span className="text-sm text-slate-500">{PLATAFORMAS[plataforma].nombre}</span>
             <button

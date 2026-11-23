@@ -3,10 +3,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
- * Estado que sobrevive a una recarga de la pestaña.
- *
- * Una extracción larga puede tardar bastante y sus resultados vivían solo en
- * `useState`: cualquier recarga accidental obligaba a repetirla entera.
+ * Estado que sobrevive a una recarga de la pestaña, para que una recarga
+ * accidental no obligue a repetir una ejecución larga.
  *
  * `sessionStorage` es un almacén externo a React y no existe en el servidor, así
  * que se lee con `useSyncExternalStore` en lugar de con un efecto: evita el

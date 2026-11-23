@@ -3,14 +3,13 @@ import { claveImagen, type Marca, type RefImagen } from '../actividad/nodos';
 import { mapConLimite } from '../concurrencia';
 
 /**
- * Imágenes de las actividades, listas para incrustar en el Word.
+ * Imágenes de las actividades, listas para incrustar en el Word (modo "Toda la
+ * información").
  *
- * Esto sustituye a la captura de pantalla en el modo "Toda la información":
- * en lugar de abrir cada actividad en un navegador, se descargan las imágenes
- * que la propia actividad usa (públicas, en S3) y, cuando hace falta, se les
- * dibujan encima los huecos numerados ("Completar imagen") o las zonas a
- * descubrir ("Selecciona para descubrir"). Es la "vista previa" de esos tipos
- * sin necesidad de captura.
+ * Se descargan las que usa la propia actividad (públicas, en S3) y, cuando hace
+ * falta, se les dibujan encima los huecos numerados ("Completar imagen") o las
+ * zonas a descubrir ("Selecciona para descubrir"), para casar la solución en
+ * texto ("[1] els") con la imagen.
  *
  * Las originales pesan mucho (PNG de 1-3 MB): se reducen y se pasan a JPEG para
  * que un libro con cientos de imágenes siga siendo un Word manejable.
@@ -22,15 +21,22 @@ export interface ImagenLista {
   alto: number;
 }
 
-/** Solo se descargan imágenes de los almacenes de la plataforma: nada de URLs arbitrarias. */
+/**
+ * Solo se descargan imágenes de los almacenes de la plataforma: el servidor
+ * está dentro de la red de la empresa y no debe hacer peticiones a donde diga
+ * el contenido de una actividad. De AWS, solo los endpoints de S3
+ * (`bucket.s3.eu-central-1.amazonaws.com` y variantes): en otros servicios de
+ * `amazonaws.com` (balanceadores, API Gateway...) cualquiera elige el contenido.
+ */
 const HOSTS_PERMITIDOS = [
-  /\.amazonaws\.com$/i,
+  /(^|\.)s3([.-](dualstack|accelerate|[a-z]{2}(-gov)?-[a-z]+-\d))*\.amazonaws\.com$/i,
   /(^|\.)edelvivesdigitalplus\.com$/i,
   /(^|\.)bymedigital\.com$/i,
   /(^|\.)oneclick\.es$/i,
 ];
 const MAX_BYTES = 20 * 1024 * 1024;
 const TIMEOUT_MS = 20_000;
+const MAX_REDIRECCIONES = 3;
 const ANCHO_MAXIMO = 1400;
 const CALIDAD_JPEG = 80;
 const COLOR_MARCA = '#E53935';
@@ -46,6 +52,25 @@ export function urlPermitida(url: string): boolean {
 
 const REINTENTOS = 2;
 
+/**
+ * GET que sigue las redirecciones a mano, comprobando cada destino: si no, un
+ * host permitido podría redirigir a uno interno. null si algún salto no está
+ * permitido.
+ */
+async function pedir(url: string, signal: AbortSignal): Promise<Response | null> {
+  let actual = url;
+  for (let saltos = 0; saltos <= MAX_REDIRECCIONES; saltos++) {
+    if (!urlPermitida(actual)) return null;
+    const respuesta = await fetch(actual, { signal, redirect: 'manual' });
+    if (respuesta.status < 300 || respuesta.status >= 400) return respuesta;
+    await respuesta.body?.cancel();
+    const destino = respuesta.headers.get('location');
+    if (!destino) return null;
+    actual = new URL(destino, actual).toString();
+  }
+  return null;
+}
+
 async function descargar(url: string, signal?: AbortSignal): Promise<Buffer | null> {
   if (!urlPermitida(url)) return null;
 
@@ -53,9 +78,11 @@ async function descargar(url: string, signal?: AbortSignal): Promise<Buffer | nu
     if (signal?.aborted) return null;
     if (intento > 0) await new Promise((r) => setTimeout(r, 600 * intento));
     try {
-      const respuesta = await fetch(url, {
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
-      });
+      const respuesta = await pedir(
+        url,
+        signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
+      );
+      if (!respuesta) return null;
       // 4xx: la imagen no existe o no es accesible; reintentar no lo arregla.
       if (respuesta.status >= 400 && respuesta.status < 500) return null;
       if (!respuesta.ok) continue;
