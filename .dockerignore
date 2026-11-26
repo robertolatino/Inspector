@@ -16,3 +16,5 @@ Dockerfile
 .dockerignore
 compose.yaml
 *.tsbuildinfo
+scripts
+.gitattributes
