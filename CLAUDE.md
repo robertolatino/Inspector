@@ -194,7 +194,11 @@ Excel input keeps the Excel's order; code input is sorted naturally by code.
 ## Deployment
 
 Runs as a Docker container (`compose.yaml`) on an internal company server, reached at
-`http://<IP>:8080` with no domain or certificate; see `DEPLOY.md`. Things that matter for code changes:
+`http://<IP>:8080` with no domain or certificate; see `DEPLOY.md`. **Every push to `main` deploys
+itself**: on the server, cron runs `scripts/autodespliegue.sh` every minute, which `git reset --hard`s
+to `origin/main` and runs `docker compose up -d --build` when it has moved (the server pulls with a
+read-only deploy key; GitLab can't reach the server). So `main` must always build; a failed build keeps
+the previous container running and is logged in `~/autodespliegue.log`. Things that matter for code changes:
 
 - The session cookie is `Secure` in production unless `COOKIE_SECURE=false` (`lib/session.ts`), which
   `compose.yaml` sets because the server is plain HTTP. Without it the browser drops the cookie.

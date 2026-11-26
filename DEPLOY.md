@@ -25,8 +25,21 @@ mínimo de `output: 'standalone'`, usuario `pwuser` sin privilegios) y
 
 ## 2. Primera instalación
 
+El servidor lee el repositorio con una *deploy key* de solo lectura. Créala en
+el servidor:
+
 ```bash
-git clone <url-del-repositorio> inspector-edv
+ssh-keygen -t ed25519 -N "" -C "srv-inspector despliegue (solo lectura)" -f ~/.ssh/inspector_deploy
+ssh-keyscan -t ed25519 gitlab.edelvives.es >> ~/.ssh/known_hosts
+printf 'Host gitlab.edelvives.es\n  IdentityFile ~/.ssh/inspector_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+cat ~/.ssh/inspector_deploy.pub
+```
+
+Añade esa clave pública en GitLab (proyecto → *Settings → Repository → Deploy
+keys*) **sin** permiso de escritura, y clona:
+
+```bash
+git clone git@gitlab.edelvives.es:roberto.latino/inspector-edv.git inspector-edv
 cd inspector-edv
 cp .env.example .env
 ```
@@ -53,19 +66,46 @@ docker compose up -d --build
 Inspector queda en `http://<IP-del-servidor>:8080` y se reinicia solo si el
 contenedor o el servidor se reinician.
 
-## 3. Operación
+Activa el autodespliegue (siguiente apartado) con `crontab -e` y esta línea:
+
+```
+* * * * * $HOME/inspector-edv/scripts/autodespliegue.sh >> $HOME/autodespliegue.log 2>&1
+```
+
+## 3. Autodespliegue
+
+Cada push a `main` se despliega solo. Cron lanza cada minuto
+[`scripts/autodespliegue.sh`](scripts/autodespliegue.sh), que consulta GitLab
+y, si `main` tiene commits nuevos, deja la copia del servidor igual que `main`
+(`git reset --hard`) y ejecuta `docker compose up -d --build`. Es el servidor
+quien pregunta a GitLab, así que GitLab no necesita llegar al servidor.
+
+- **Cuánto tarda:** hasta un minuto en detectarlo más lo que dure el build
+  (unos minutos). Mientras se construye, sigue sirviendo la versión anterior;
+  el corte es solo el cambio de contenedor.
+- **Registro:** `~/autodespliegue.log`, una línea por despliegue
+  (`commit anterior -> commit nuevo`, mensaje y resultado). Si no hay nada
+  nuevo no escribe nada.
+- **Si el build falla:** el registro guarda las últimas líneas del error y
+  sigue funcionando el contenedor anterior. No se reintenta hasta el siguiente
+  push; para reintentar a mano, `docker compose up -d --build`.
+- **No edites archivos versionados en el servidor:** el siguiente despliegue
+  los sobrescribe. `.env` no está versionado y se conserva.
+- **Pausarlo:** comenta la línea con `crontab -e`.
+
+## 4. Operación
 
 | Tarea | Comando |
 | --- | --- |
-| Actualizar a la última versión | `git pull && docker compose up -d --build` |
+| Actualizar a la última versión | Automático con cada push a `main` (ver apartado 3) |
+| Ver los despliegues | `tail ~/autodespliegue.log` |
 | Ver el registro | `docker compose logs -f inspector` |
 | Consumo de memoria y CPU | `docker stats inspector` |
 | Parar / arrancar | `docker compose stop` / `docker compose start` |
-| Borrar imágenes antiguas tras actualizar | `docker image prune` |
 
 El registro rota solo (3 archivos de 10 MB, ver `compose.yaml`).
 
-## 4. Variables de entorno
+## 5. Variables de entorno
 
 Van en `.env`, que nunca se versiona ni entra en la imagen.
 
@@ -82,7 +122,7 @@ Van en `.env`, que nunca se versiona ni entra en la imagen.
 No definas `PLAYWRIGHT_HEADFUL` en el servidor: es solo para ver Chromium al
 depurar en local, y en el servidor no hay pantalla.
 
-## 5. Seguridad
+## 6. Seguridad
 
 - **HTTP sin cifrar.** Sin dominio ni certificado, la contraseña del
   backoffice y la cookie de sesión viajan sin cifrar por la red interna. Es
@@ -103,7 +143,7 @@ depurar en local, y en el servidor no hay pantalla.
 - **Análisis IA.** Si se configura `ANTHROPIC_API_KEY`, el texto de las
   actividades revisadas se envía a la API de Anthropic.
 
-## 6. Comprobación después de desplegar
+## 7. Comprobación después de desplegar
 
 1. `docker compose exec inspector whoami` devuelve `pwuser`, no `root`.
 2. En `http://<IP>:8080`, un login con credenciales correctas abre el panel;
@@ -116,7 +156,7 @@ depurar en local, y en el servidor no hay pantalla.
 5. Al terminar, `docker stats inspector` muestra que la memoria vuelve a bajar.
    Si no baja, quedan procesos de Chromium sin cerrar.
 
-## 7. Problemas frecuentes
+## 8. Problemas frecuentes
 
 | Síntoma | Causa probable |
 | --- | --- |
@@ -124,3 +164,5 @@ depurar en local, y en el servidor no hay pantalla.
 | "Error interno del servidor" | El detalle está en `docker compose logs inspector`. |
 | "Aviso: No se pudo preparar el motor de vista previa..." y Word sin vistas previas | El contenedor no llega a la página del publisher, o el backoffice ha cambiado (ver `lib/publisher/selectores.ts`). |
 | El build falla al instalar dependencias | Sin salida a `cdn.sheetjs.com` o al registro de npm. |
+| Un push a `main` no llega al servidor | Mira `~/autodespliegue.log`: un error de `git fetch` indica que se ha retirado la *deploy key* o no hay salida a GitLab; un `FALLO` es un build roto. Comprueba también que la línea sigue en `crontab -l`. |
+| El 8080 responde en el servidor (`curl localhost:8080`) pero no desde otro equipo | Un firewall de red entre el equipo y el servidor deja pasar SSH pero no el 8080: pide a sistemas que lo abran desde la red de oficina. Mientras, `ssh -L 8080:localhost:8080 <usuario>@<IP>` y abre `http://localhost:8080`. |
