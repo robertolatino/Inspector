@@ -31,12 +31,19 @@ ENV NODE_ENV=production \
     PORT=8080 \
     HOSTNAME=0.0.0.0
 
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
+# pwuser viene en la imagen de Playwright. Es el dueño de /app para que Next
+# pueda escribir su caché en .next/cache si alguna vez lo necesita.
+COPY --from=builder --chown=pwuser:pwuser /app/.next/standalone ./
+COPY --from=builder --chown=pwuser:pwuser /app/.next/static ./.next/static
+# `standalone` no incluye public/ (logotipo e isotipo del sistema de diseño).
+COPY --from=builder --chown=pwuser:pwuser /app/public ./public
 
-# pwuser viene en la imagen de Playwright.
 USER pwuser
 
 EXPOSE 8080
+
+# `docker compose ps` muestra si responde de verdad (la imagen no trae curl; Node sí).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "server.js"]

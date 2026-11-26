@@ -5,8 +5,12 @@ import * as XLSX from 'xlsx';
 import { useEstadoPersistido } from '@/hooks/useEstadoPersistido';
 import { useNdjsonStream } from '@/hooks/useNdjsonStream';
 import type { ActividadRef } from '@/lib/types';
-import { Aviso, Reposo } from './Aviso';
-import { Terminal } from './Terminal';
+import { Registro } from './Registro';
+import { Aviso, AvisoError, Vacio } from './ui/Aviso';
+import { Boton } from './ui/Boton';
+import { CampoTexto } from './ui/Campo';
+import { cifra, Progreso } from './ui/Indicadores';
+import { Panel } from './ui/Panel';
 
 /** Referencia estable: `useEstadoPersistido` compara identidades. */
 const SIN_CODIGOS: ActividadRef[] = [];
@@ -36,98 +40,82 @@ export function RecolectorView() {
   };
 
   return (
-    <div className="w-full bg-white rounded-lg border border-slate-200 p-6 shadow-sm">
-      <div className="flex items-end space-x-4 mb-8">
-        <div className="flex-1">
-          <label htmlFor="codigoPadre" className="block text-sm font-medium text-slate-700 mb-1">
-            Código Padre del Libro
-          </label>
-          <input
-            id="codigoPadre"
-            type="text"
-            placeholder="Ej: 225253_MAT1"
-            className="w-full p-2 border border-slate-300 rounded-md focus:outline-none focus:border-[#2a40b3]"
-            value={codigoPadre}
-            onChange={(e) => setCodigoPadre(e.target.value)}
-            disabled={ejecutando}
-          />
-        </div>
+    <div className="flex flex-col gap-8">
+      <form
+        className="flex flex-wrap items-end gap-x-4 gap-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!ejecutando && codigoPadre.trim()) recolectar();
+        }}
+      >
+        <CampoTexto
+          id="codigoPadre"
+          label="Código padre del libro"
+          placeholder="225253_MAT1"
+          className="w-full max-w-[480px]"
+          value={codigoPadre}
+          onChange={(e) => setCodigoPadre(e.target.value)}
+          disabled={ejecutando}
+        />
+        <Boton type="submit" variante="primario" disabled={ejecutando || codigoPadre.trim() === ''}>
+          {ejecutando ? 'Buscando…' : 'Buscar actividades'}
+        </Boton>
+        {ejecutando ? <Boton onClick={cancelar}>Cancelar</Boton> : null}
+      </form>
 
-        {ejecutando ? (
-          <button
-            onClick={cancelar}
-            className="border border-slate-300 text-slate-700 px-6 py-2 rounded-md font-medium hover:bg-slate-50 transition-colors"
-          >
-            Cancelar
-          </button>
-        ) : null}
+      {ejecutando ? <Progreso titulo="Buscando actividades" texto={codigoPadre.trim()} /> : null}
 
-        <button
-          onClick={recolectar}
-          disabled={ejecutando || codigoPadre.trim() === ''}
-          className="bg-[#2a40b3] text-white px-6 py-2 rounded-md font-medium hover:bg-[#1e2e85] transition-colors disabled:bg-slate-400 disabled:cursor-not-allowed flex items-center space-x-2"
-        >
-          {ejecutando ? (
-            <>
-              <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-              <span>Recolectando...</span>
-            </>
-          ) : (
-            <span>Buscar contenidos</span>
-          )}
-        </button>
-      </div>
+      <AvisoError mensaje={error} />
 
-      <Aviso mensaje={error} />
+      {!ejecutando && codigos.length === 0 && logs.length > 0 && !error ? (
+        // Terminó sin resultados: se distingue de "aún no has buscado" y el
+        // registro sigue a la vista para poder ver por qué.
+        <Aviso estado="aviso" titulo="No hay ninguna actividad con ese código">
+          Comprueba el código padre: se buscan las actividades cuyo código o nombre empieza por él.
+        </Aviso>
+      ) : null}
 
-      {ejecutando ? (
-        <Terminal logs={logs} />
-      ) : codigos.length === 0 && logs.length > 0 ? (
-        // Terminó sin resultados: se distingue de "aún no has buscado" y se
-        // conserva la terminal para poder ver por qué.
-        <div className="space-y-6">
-          <div className="border-2 border-dashed border-amber-300 bg-amber-50 rounded-lg p-6 text-center text-amber-700">
-            No se ha encontrado ninguna actividad para el código introducido.
-          </div>
-          <Terminal logs={logs} />
-        </div>
-      ) : codigos.length > 0 ? (
-        <div className="space-y-6">
-          <div className="border-2 border-dashed border-emerald-300 bg-emerald-50 rounded-lg p-8 flex flex-col items-center justify-center text-center">
-            <div className="w-12 h-12 bg-emerald-500 text-white rounded-md flex items-center justify-center text-2xl mb-3 shadow-sm">
-              ✓
-            </div>
-            <h3 className="text-emerald-800 font-bold text-lg">¡Recolección completada!</h3>
-            <p className="text-emerald-600 mb-6">Se han extraído {codigos.length} códigos</p>
-
-            <button
-              onClick={descargarExcel}
-              className="bg-emerald-600 text-white px-6 py-2 rounded-md font-medium hover:bg-emerald-700 transition-colors shadow-sm"
-            >
+      {!ejecutando && codigos.length > 0 ? (
+        <Panel
+          titulo="Actividades del libro"
+          icono="list"
+          subtitulo={`${cifra(codigos.length)} actividades`}
+          accion={
+            <Boton icono="download" onClick={descargarExcel}>
               Descargar Excel
-            </button>
+            </Boton>
+          }
+        >
+          <div className="ev-tabla-contenedor max-h-96 overflow-y-auto">
+            <table className="ev-tabla ev-tabla--compacta">
+              <thead className="sticky top-0">
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">GUID/ERP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {codigos.map((item) => (
+                  <tr key={item['GUID/ERP']}>
+                    <td>
+                      <span className="ev-tabla__principal">{item.Name}</span>
+                    </td>
+                    <td>
+                      <span className="ev-tabla__secundario break-all">{item['GUID/ERP']}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
+        </Panel>
+      ) : null}
 
-          <div className="border border-slate-200 rounded-lg">
-            <div className="bg-slate-50 p-3 border-b border-slate-200 text-sm font-medium text-slate-700">
-              Vista previa
-            </div>
-            <div className="p-4 h-48 overflow-y-auto bg-slate-50/50 font-mono text-sm space-y-2">
-              {codigos.map((item) => (
-                <div
-                  key={item['GUID/ERP']}
-                  className="py-2 border-b border-slate-200 last:border-0 flex flex-col"
-                >
-                  <span className="font-bold text-[#2a40b3]">{item.Name}</span>
-                  <span className="text-xs text-slate-500 truncate">{item['GUID/ERP']}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <Reposo texto="Introduce un código para comenzar la recolección" />
-      )}
+      {!ejecutando && !codigos.length && !logs.length ? (
+        <Vacio titulo="Aún no hay ningún listado" texto="Introduce el código padre de un libro y pulsa Buscar actividades." />
+      ) : null}
+
+      {ejecutando || (codigos.length === 0 && logs.length > 0) ? <Registro logs={logs} activa={ejecutando} /> : null}
     </div>
   );
 }

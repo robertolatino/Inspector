@@ -2,15 +2,30 @@
 
 import { useState } from 'react';
 import { descargarBlob, descargarZip, type LibroDescargable } from '@/lib/cliente/archivos';
+import { AvisoError } from './ui/Aviso';
+import { Boton, BotonEnlace } from './ui/Boton';
+import { cifra, Estado } from './ui/Indicadores';
+import { Panel } from './ui/Panel';
 
 function megas(bytes: number): string {
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 }
 
 function resumenTipos(porTipo: Record<string, number>): string {
   const ordenados = Object.entries(porTipo).sort((a, b) => b[1] - a[1]);
   const visibles = ordenados.slice(0, 3).map(([t, n]) => `${t} (${n})`);
-  return ordenados.length > 3 ? `${visibles.join(' · ')} · y ${ordenados.length - 3} tipos más` : visibles.join(' · ');
+  const resto = ordenados.length - 3;
+  return resto > 0 ? `${visibles.join(' · ')} · y ${resto} ${resto === 1 ? 'tipo' : 'tipos'} más` : visibles.join(' · ');
+}
+
+function detalles(libro: LibroDescargable): string {
+  return [
+    libro.sinSolucion ? `${libro.sinSolucion} sin solución automática` : '',
+    libro.conAlternativas ? `${libro.conAlternativas} con soluciones alternativas` : '',
+    libro.vacias ? `${libro.vacias} vacías` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Libros extraídos: descarga uno a uno o todos juntos en un ZIP. */
@@ -45,69 +60,92 @@ export function ListaResultados({
   if (!libros.length) return null;
 
   return (
-    <div className="border border-slate-200 rounded-lg overflow-hidden">
-      <div className="bg-slate-50 p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium text-slate-700">
-          {enCurso ? 'Resultados (se añaden según terminan)' : 'Resultados'} · {descargables.length} de {libros.length} con Word
-        </span>
-        <div className="flex items-center gap-2">
-          {onLimpiar && !enCurso ? (
-            <button onClick={onLimpiar} className="text-sm text-slate-500 hover:text-slate-700 px-2 py-1">
-              Limpiar
-            </button>
-          ) : null}
-          {descargables.length > 1 ? (
-            <button
-              onClick={bajarZip}
-              disabled={comprimiendo !== null || enCurso}
-              className="bg-[#2a40b3] text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-[#1e2e85] transition-colors disabled:bg-slate-400 disabled:cursor-not-allowed"
-            >
-              {comprimiendo !== null
-                ? `Preparando ZIP (${comprimiendo}/${descargables.length})...`
-                : `Descargar todo (ZIP, ${descargables.length})`}
-            </button>
-          ) : null}
-        </div>
+    <Panel
+      titulo="Libros extraídos"
+      icono="file-text"
+      subtitulo={`${descargables.length} de ${libros.length} con Word${enCurso ? ' · se añaden según terminan' : ''}`}
+      accion={
+        descargables.length > 1 ? (
+          <Boton icono="download" onClick={bajarZip} disabled={comprimiendo !== null || enCurso}>
+            {comprimiendo !== null
+              ? `Preparando ZIP (${comprimiendo} de ${descargables.length})…`
+              : `Descargar todo en ZIP (${descargables.length})`}
+          </Boton>
+        ) : null
+      }
+      pie={
+        <>
+          <span>{libros.length === 1 ? '1 libro' : `${cifra(libros.length)} libros`}</span>
+          {onLimpiar && !enCurso ? <BotonEnlace onClick={onLimpiar}>Limpiar resultados</BotonEnlace> : null}
+        </>
+      }
+    >
+      <AvisoError mensaje={errorZip} className="mx-5 mb-4" />
+
+      <div className="ev-tabla-contenedor">
+        <table className="ev-tabla">
+          <thead>
+            <tr>
+              <th scope="col">Libro</th>
+              <th scope="col">Estado</th>
+              <th scope="col" className="ev-num">
+                Actividades
+              </th>
+              <th scope="col">Word</th>
+            </tr>
+          </thead>
+          <tbody>
+            {libros.map((libro) => (
+              <tr key={libro.codigo}>
+                <td>
+                  <span className="ev-tabla__principal break-all">{libro.codigo}</span>
+                  <span className="ev-tabla__secundario">
+                    {libro.estado === 'ok'
+                      ? resumenTipos(libro.porTipo)
+                      : libro.estado === 'vacio'
+                        ? 'No hay ninguna actividad con este código.'
+                        : (libro.error ?? 'Error durante la extracción.')}
+                  </span>
+                </td>
+                <td>
+                  {libro.estado === 'ok' ? (
+                    <Estado tipo="exito">Extraído</Estado>
+                  ) : libro.estado === 'vacio' ? (
+                    <Estado tipo="aviso">Sin actividades</Estado>
+                  ) : (
+                    <Estado tipo="error">Error</Estado>
+                  )}
+                </td>
+                <td className="ev-num">
+                  {libro.estado === 'ok' ? (
+                    <>
+                      <span className="ev-tabla__principal">{cifra(libro.actividades)}</span>
+                      {detalles(libro) ? <span className="ev-tabla__secundario">{detalles(libro)}</span> : null}
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td>
+                  {libro.archivo ? (
+                    <>
+                      <button
+                        type="button"
+                        className="ev-tabla__enlace cursor-pointer"
+                        aria-label={`Descargar el Word de ${libro.codigo}`}
+                        onClick={() => libro.archivo && descargarBlob(libro.archivo.blob, libro.archivo.nombre)}
+                      >
+                        Descargar
+                      </button>
+                      <span className="ev-tabla__secundario">{megas(libro.archivo.blob.size)}</span>
+                    </>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-
-      {errorZip ? <p className="px-4 py-2 text-sm text-red-700 bg-red-50 border-b border-red-100">{errorZip}</p> : null}
-
-      <ul className="divide-y divide-slate-100">
-        {libros.map((libro) => (
-          <li key={libro.codigo} className="p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-semibold text-[#2a40b3]">
-                {libro.estado === 'ok' ? '✓ ' : libro.estado === 'vacio' ? '○ ' : '✕ '}
-                {libro.codigo}
-              </p>
-              {libro.estado === 'ok' ? (
-                <>
-                  <p className="text-sm text-slate-600">
-                    {libro.actividades} actividades
-                    {libro.sinSolucion ? ` · ${libro.sinSolucion} sin solución automática` : ''}
-                    {libro.conAlternativas ? ` · ${libro.conAlternativas} con soluciones alternativas` : ''}
-                    {libro.vacias ? ` · ${libro.vacias} vacías` : ''}
-                  </p>
-                  <p className="text-xs text-slate-500 truncate">{resumenTipos(libro.porTipo)}</p>
-                </>
-              ) : libro.estado === 'vacio' ? (
-                <p className="text-sm text-amber-700">No se ha encontrado ninguna actividad con este código.</p>
-              ) : (
-                <p className="text-sm text-red-700">{libro.error ?? 'Error durante la extracción.'}</p>
-              )}
-            </div>
-
-            {libro.archivo ? (
-              <button
-                onClick={() => libro.archivo && descargarBlob(libro.archivo.blob, libro.archivo.nombre)}
-                className="bg-emerald-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm"
-              >
-                Descargar Word ({megas(libro.archivo.blob.size)})
-              </button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </div>
+    </Panel>
   );
 }

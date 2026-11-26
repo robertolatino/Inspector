@@ -159,6 +159,23 @@ recompression since `.docx` is already compressed); above ~400 MB it is written 
 `showSaveFilePicker` when available, which must be the first `await` after the click. Logging out clears
 both (`borrarLibrosGuardados()`), so a shared computer doesn't keep the previous user's documents.
 
+**UI: Edelvives design system.** The interface follows the organization's «Sistema de diseño Edelvives»
+(section *Interfaces*: internal tool, light theme only, WCAG 2.1 AA). `styles/edelvives/` holds local
+copies of its `tokens.css` (without `@font-face`) and `components/bundle.css` (as `componentes.css`),
+plus Titillium Web; `styles/edelvives/LEEME.md` says where each file comes from and how to re-sync.
+`app/globals.css` imports tokens into `@layer base` and components into `@layer components`, so Tailwind
+utilities can still adjust layout, and **resets Tailwind's palette to the system's colors only**
+(`naranja-*`, `neutro-*`, `verde-*`, `amarillo-*`, `rojo-*`): `slate`, `red`, hex values… don't exist.
+Titillium is self-hosted with `next/font/local` in `app/layout.tsx` (never Google's CDN). Build UI from
+the system's `ev-*`/`hi-*` markup through the React wrappers in `components/ui/` (Boton, CampoTexto,
+AreaTexto, Opcion, Segmentado, Selector, Aviso, Vacio, Modal, Panel, Progreso, Kpi, Estado, Icono with
+Feather paths); the system's `bundle.js` is not used (it mutates the DOM), so behavior is reimplemented
+there. Rules that matter: one primary button per view; the page title is `ev-titular-seccion` (the
+orange rule underneath is mandatory); at most one brand highlight (`Kpi marca`) per screen; status colors
+only for status; logo and isotipo are the official PNGs in `public/marca/`, never text or inline SVG.
+Dashboard figures use `cifra()` (dot thousands from four digits); form text follows the house style
+(thin space from five digits).
+
 **Platform catalog** (`lib/plataformas.ts`): the client only ever sends a `PlataformaId` (`'EPD' |
 'BYME'`); the server resolves every URL. Never let the client supply a URL directly — that previously
 turned the container into an arbitrary navigation proxy. ByME's API URL follows the same scheme but is
@@ -185,6 +202,8 @@ Runs as a Docker container (`compose.yaml`) on an internal company server, reach
   the standalone trace of `/api/lote` and `/api/extractor`: the tracer misses them and those routes then
   fail to load. A new route that uses sharp or Playwright needs the same entry. Verify with
   `npm run build` and `node .next/standalone/server.js`, not just `npm run dev`.
+- `output: 'standalone'` copies neither `public/` nor `.next/static`: the `Dockerfile` copies both into
+  the runner image (without `public/` the logo and isotipo 404 in production).
 - `maxDuration` has no effect when self-hosting, so routes don't declare it.
 - `lib/publisher/navegador.ts` launches Chromium headless unless `PLAYWRIGHT_HEADFUL` is set — use the env
   var for local debugging instead of editing the code (the server has no display).

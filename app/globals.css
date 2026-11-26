@@ -1,1 +1,77 @@
 @import "tailwindcss";
+
+/*
+ * Sistema de diseño Edelvives (ver styles/edelvives/LEEME.md).
+ * Los tokens van en la capa `base` y los componentes en `components`: así las utilidades de
+ * Tailwind (capa `utilities`) siguen pudiendo ajustar márgenes y layout de un componente.
+ */
+@import "../styles/edelvives/tokens.css" layer(base);
+@import "../styles/edelvives/componentes.css" layer(components);
+
+/* Solo los colores, radios y tipografía del sistema: nada de `slate`, `red`… por defecto. */
+@theme inline {
+  --color-*: initial;
+  --color-naranja-100: var(--naranja-100);
+  --color-naranja-300: var(--naranja-300);
+  --color-naranja-400: var(--naranja-400);
+  --color-naranja-500: var(--naranja-500);
+  --color-naranja-600: var(--naranja-600);
+  --color-naranja-700: var(--naranja-700);
+  --color-neutro-000: var(--neutro-000);
+  --color-neutro-100: var(--neutro-100);
+  --color-neutro-200: var(--neutro-200);
+  --color-neutro-300: var(--neutro-300);
+  --color-neutro-400: var(--neutro-400);
+  --color-neutro-500: var(--neutro-500);
+  --color-neutro-600: var(--neutro-600);
+  --color-neutro-700: var(--neutro-700);
+  --color-neutro-800: var(--neutro-800);
+  --color-azul-focus: var(--azul-focus);
+  --color-verde-light: var(--verde-light);
+  --color-verde-base: var(--verde-base);
+  --color-verde-dark: var(--verde-dark);
+  --color-amarillo-light: var(--amarillo-light);
+  --color-amarillo-base: var(--amarillo-base);
+  --color-amarillo-800: var(--amarillo-800);
+  --color-rojo-light: var(--rojo-light);
+  --color-rojo-base: var(--rojo-base);
+  --color-rojo-dark: var(--rojo-dark);
+
+  --font-sans: var(--font-titillium);
+}
+
+/* Mismos valores que `--radius-*` de tokens.css (Tailwind usa por defecto otros). */
+@theme {
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+}
+
+/* ---------- Ajustes de Inspector sobre los componentes del sistema ---------- */
+
+/* Un <label class="ev-btn"> que envuelve un <input type="file">: el foco lo recibe el input. */
+.ev-btn:has(input:focus-visible) .ev-btn__cuerpo {
+  outline: 2px solid var(--azul-focus);
+  outline-offset: 2px;
+}
+.ev-btn:has(input:disabled) {
+  cursor: not-allowed;
+}
+.ev-btn:has(input:disabled) .ev-btn__cuerpo {
+  border-color: var(--naranja-300);
+  color: var(--neutro-400);
+}
+.ev-btn:disabled {
+  cursor: not-allowed;
+}
+
+/* Modal con <dialog> nativo: el fondo lo pinta ::backdrop (neutro-800 al 50 %). */
+dialog.ev-modal {
+  margin: auto;
+  border: 0;
+}
+dialog.ev-modal::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}

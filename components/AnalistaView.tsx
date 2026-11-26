@@ -17,8 +17,15 @@ import {
   type HallazgoIA,
   type TandaRevisada,
 } from '@/lib/types';
-import { Aviso, Reposo } from './Aviso';
-import { Terminal } from './Terminal';
+import { Registro } from './Registro';
+import { Aviso, AvisoError, Vacio } from './ui/Aviso';
+import { Boton } from './ui/Boton';
+import { AreaTexto, CampoTexto } from './ui/Campo';
+import { cifra, Estado, Kpi, Progreso } from './ui/Indicadores';
+import { Opcion } from './ui/Opciones';
+import { Panel } from './ui/Panel';
+import { Segmentado } from './ui/Segmentado';
+import { Selector } from './ui/Selector';
 
 interface Formulario {
   codigo: string;
@@ -33,18 +40,13 @@ const SIN_HALLAZGOS: HallazgoIA[] = [];
 const SIN_FIN: Omit<FinAnalisis, 'texto'> | null = null;
 
 const ORDEN_GRAVEDAD: Record<GravedadIA, number> = { alta: 0, media: 1, baja: 2 };
-const ESTILO_GRAVEDAD: Record<GravedadIA, string> = {
-  alta: 'bg-red-100 text-red-800',
-  media: 'bg-amber-100 text-amber-800',
-  baja: 'bg-slate-100 text-slate-700',
-};
+const ESTADO_GRAVEDAD = { alta: 'error', media: 'aviso', baja: 'neutro' } as const satisfies Record<GravedadIA, string>;
 
+/** Importe en dólares con coma decimal (cuatro decimales si es menos de un céntimo). */
 function dolares(coste: number | null): string {
-  return coste === null ? 'sin precio' : `${coste < 0.01 && coste > 0 ? coste.toFixed(4) : coste.toFixed(2)} $`;
-}
-
-function miles(n: number): string {
-  return n.toLocaleString('es-ES');
+  if (coste === null) return 'sin precio';
+  const decimales = coste < 0.01 && coste > 0 ? 4 : 2;
+  return `${coste.toLocaleString('es-ES', { minimumFractionDigits: decimales, maximumFractionDigits: decimales })} $`;
 }
 
 /**
@@ -109,6 +111,7 @@ export function AnalistaView({ iaDisponible }: { iaDisponible: boolean }) {
   const porGravedad = (g: GravedadIA) => hallazgos.filter((h) => h.gravedad === g).length;
   const categoriasPresentes = (Object.keys(CATEGORIAS_IA) as CategoriaIA[]).filter((c) => hallazgos.some((h) => h.categoria === c));
   const codigoResultado = fin?.codigo ?? validos[0] ?? 'libro';
+  const actividadesConHallazgos = new Set(hallazgos.map((h) => h.guid)).size;
 
   const descargarExcel = () => {
     const filas = ordenados.map((h) => ({
@@ -134,230 +137,217 @@ export function AnalistaView({ iaDisponible }: { iaDisponible: boolean }) {
   };
 
   return (
-    <div className="w-full bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-6">
+    <div className="flex flex-col gap-8">
       {!iaDisponible ? (
-        <div className="p-4 bg-amber-50 text-amber-800 rounded-lg border border-amber-200 text-sm">
-          La revisión con IA todavía no está activada en este servidor: falta la clave de la API de Claude
-          (<code>ANTHROPIC_API_KEY</code>). Mientras tanto puedes estimar lo que costaría revisar un libro y descargar el
-          texto que se enviaría.
-        </div>
+        <Aviso estado="info" titulo="La revisión con IA aún no está activada en este servidor">
+          Falta la clave de la API de Claude (<code>ANTHROPIC_API_KEY</code>). Mientras tanto puedes estimar lo que
+          costaría revisar un libro y descargar el texto que se enviaría.
+        </Aviso>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-4">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <CampoTexto
+            id="codigoAnalisis"
+            label="Código padre del libro"
+            placeholder="224679_TIL3"
+            value={form.codigo}
+            onChange={(e) => cambiar({ codigo: e.target.value })}
+            disabled={ejecutando}
+            error={
+              form.codigo.trim() && !codigoValido
+                ? 'Introduce un único código, solo con letras, números, «_», «-» y «.».'
+                : undefined
+            }
+          />
+          <CampoTexto
+            id="cursoAnalisis"
+            label="Curso o edad de los alumnos"
+            opcional
+            ayuda="Se usa cuando la actividad no trae el curso en sus metadatos."
+            placeholder="1.º de Primaria (6-7 años)"
+            value={form.curso}
+            onChange={(e) => cambiar({ curso: e.target.value })}
+            disabled={ejecutando}
+          />
           <div>
-            <label htmlFor="codigoAnalisis" className="block text-sm font-medium text-slate-700 mb-1">
-              Código padre del libro
-            </label>
-            <input
-              id="codigoAnalisis"
-              type="text"
-              placeholder="Ej: 224679_TIL3"
-              className="w-full p-2 font-mono text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#2a40b3] disabled:bg-slate-50"
-              value={form.codigo}
-              onChange={(e) => cambiar({ codigo: e.target.value })}
-              disabled={ejecutando}
-            />
-            {form.codigo.trim() && !codigoValido ? (
-              <p className="mt-1 text-xs text-red-600">Introduce un único código (letras, números, &ldquo;_&rdquo;, &ldquo;-&rdquo; y &ldquo;.&rdquo;).</p>
-            ) : null}
-          </div>
-          <div>
-            <label htmlFor="cursoAnalisis" className="block text-sm font-medium text-slate-700 mb-1">
-              Curso o edad de los alumnos <span className="font-normal text-slate-500">(opcional)</span>
-            </label>
-            <input
-              id="cursoAnalisis"
-              type="text"
-              placeholder="Ej: 1.º de Primaria (6-7 años)"
-              className="w-full p-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#2a40b3] disabled:bg-slate-50"
-              value={form.curso}
-              onChange={(e) => cambiar({ curso: e.target.value })}
-              disabled={ejecutando}
-            />
-            <p className="mt-1 text-xs text-slate-500">Se usa cuando la actividad no trae el curso en sus metadatos.</p>
-          </div>
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              className="mt-0.5 accent-[#2a40b3]"
+            <Opcion
+              tipo="casilla"
+              texto="Solo estimar el coste"
+              detalle="No llama a la IA: prepara el texto que se enviaría y calcula cuánto costaría revisarlo."
               checked={soloEstimar}
               onChange={(e) => cambiar({ soloEstimar: e.target.checked })}
               disabled={ejecutando || !iaDisponible}
             />
-            <span>
-              Solo estimar el coste
-              <span className="block text-xs text-slate-500">
-                No llama a la IA: prepara el texto que se enviaría y calcula cuánto costaría revisarlo.
-              </span>
-            </span>
-          </label>
-        </div>
-
-        <div>
-          <label htmlFor="instruccionesAnalisis" className="block text-sm font-medium text-slate-700 mb-1">
-            Criterios del libro de estilo <span className="font-normal text-slate-500">(opcional)</span>
-          </label>
-          <textarea
-            id="instruccionesAnalisis"
-            rows={8}
-            maxLength={MAX_CARACTERES_INSTRUCCIONES}
-            placeholder={'Indicaciones para esta revisión. Por ejemplo:\n- Tratar al alumno de tú, nunca de vosotros.\n- Los números del 1 al 10, en letra.\n- Enunciados en imperativo y sin «por favor».'}
-            className="w-full p-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#2a40b3] disabled:bg-slate-50"
-            value={form.instrucciones}
-            onChange={(e) => cambiar({ instrucciones: e.target.value })}
-            disabled={ejecutando}
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            Se suman a los criterios generales (solución, ortografía, instrucciones que no encajan con la actividad digital...)
-            y prevalecen sobre ellos.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {ejecutando && !soloEstimar ? (
-          <span className="mr-auto text-sm text-slate-600">
-            {revisadas} actividades revisadas · {hallazgos.length} hallazgos
-          </span>
-        ) : null}
-        {ejecutando ? (
-          <button
-            onClick={cancelar}
-            className="border border-slate-300 text-slate-700 px-6 py-2 rounded-md font-medium hover:bg-slate-50 transition-colors"
-          >
-            Cancelar
-          </button>
-        ) : null}
-        <button
-          onClick={analizar}
-          disabled={ejecutando || !codigoValido}
-          className="bg-[#2a40b3] text-white px-6 py-2 rounded-md font-medium hover:bg-[#1e2e85] transition-colors disabled:bg-slate-400 disabled:cursor-not-allowed flex items-center gap-2"
-        >
-          {ejecutando ? (
-            <>
-              <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-              <span>{soloEstimar ? 'Preparando...' : 'Revisando...'}</span>
-            </>
-          ) : (
-            <span>{soloEstimar ? 'Estimar coste' : 'Revisar con IA'}</span>
-          )}
-        </button>
-      </div>
-
-      <Aviso mensaje={error} />
-
-      {ejecutando || logs.length ? <Terminal logs={logs} activa={ejecutando} /> : null}
-
-      {fin ? (
-        <div className="p-4 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-700 flex flex-wrap items-center justify-between gap-3">
-          {fin.soloEstimar ? (
-            <span>
-              <strong>{fin.codigo}</strong>: {fin.revisables} actividades que revisar. Con {fin.modelo} se enviarían
-              ≈{miles(fin.uso.entrada)} tokens y saldrían ≈{miles(fin.uso.salida)}:{' '}
-              <strong>≈{dolares(fin.coste)}</strong> (estimación orientativa).
-            </span>
-          ) : (
-            <span>
-              <strong>{fin.codigo}</strong>: {fin.revisadas} de {fin.revisables} actividades revisadas
-              {fin.conError ? `, ${fin.conError} con error` : ''} · {hallazgos.length} hallazgos ({porGravedad('alta')} de
-              gravedad alta) · coste ≈{dolares(fin.coste)}
-            </span>
-          )}
-          <div className="flex gap-2">
-            {fin.soloEstimar && texto ? (
-              <button
-                onClick={descargarTexto}
-                className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-100"
-              >
-                Descargar el texto que se enviaría
-              </button>
-            ) : null}
-            {!fin.soloEstimar && hallazgos.length ? (
-              <button
-                onClick={descargarExcel}
-                className="bg-emerald-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-emerald-700 shadow-sm"
-              >
-                Descargar Excel ({hallazgos.length})
-              </button>
-            ) : null}
           </div>
         </div>
+
+        <AreaTexto
+          id="instruccionesAnalisis"
+          label="Criterios del libro de estilo"
+          opcional
+          ayuda="Se suman a los criterios generales (solución, ortografía, instrucciones que no encajan con la actividad digital…) y prevalecen sobre ellos."
+          rows={8}
+          maxLength={MAX_CARACTERES_INSTRUCCIONES}
+          placeholder={'Por ejemplo:\n- Tratar al alumno de tú, nunca de vosotros.\n- Los números del 1 al 10, en letra.\n- Enunciados en imperativo y sin «por favor».'}
+          value={form.instrucciones}
+          onChange={(e) => cambiar({ instrucciones: e.target.value })}
+          disabled={ejecutando}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Boton variante="primario" onClick={analizar} disabled={ejecutando || !codigoValido}>
+          {ejecutando ? (soloEstimar ? 'Preparando…' : 'Revisando…') : soloEstimar ? 'Estimar coste' : 'Revisar con IA'}
+        </Boton>
+        {ejecutando ? <Boton onClick={cancelar}>Cancelar</Boton> : null}
+      </div>
+
+      {ejecutando ? (
+        <Progreso
+          titulo={soloEstimar ? 'Preparando el texto' : 'Revisando con IA'}
+          texto={
+            soloEstimar
+              ? validos[0]
+              : `${cifra(revisadas)} actividades revisadas · ${cifra(hallazgos.length)} hallazgos`
+          }
+        />
+      ) : null}
+
+      <AvisoError mensaje={error} />
+
+      {fin ? (
+        <section aria-label="Resumen" className="flex flex-col gap-4">
+          {fin.soloEstimar ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Kpi titulo="Actividades que revisar" valor={cifra(fin.revisables)} contexto={fin.codigo} icono="file-text" />
+              <Kpi titulo="Tokens de entrada" valor={`≈${cifra(fin.uso.entrada)}`} contexto={`Con ${fin.modelo}`} />
+              <Kpi titulo="Tokens de salida" valor={`≈${cifra(fin.uso.salida)}`} contexto="Previsión" />
+              <Kpi titulo="Coste estimado" valor={`≈${dolares(fin.coste)}`} contexto="Estimación orientativa" marca />
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Kpi
+                titulo="Actividades revisadas"
+                valor={cifra(fin.revisadas)}
+                contexto={`de ${cifra(fin.revisables)}${fin.conError ? `, ${cifra(fin.conError)} con error` : ''}`}
+                icono="file-text"
+              />
+              <Kpi
+                titulo="Hallazgos"
+                valor={cifra(hallazgos.length)}
+                contexto={`en ${cifra(actividadesConHallazgos)} actividades`}
+                icono="flag"
+              />
+              <Kpi
+                titulo="Gravedad alta"
+                valor={cifra(porGravedad('alta'))}
+                contexto={`${cifra(porGravedad('media'))} de gravedad media · ${cifra(porGravedad('baja'))} baja`}
+                marca
+              />
+              <Kpi titulo="Coste" valor={`≈${dolares(fin.coste)}`} contexto={`Con ${fin.modelo}`} />
+            </div>
+          )}
+          {fin.soloEstimar && texto ? (
+            <div>
+              <Boton icono="download" onClick={descargarTexto}>
+                Descargar el texto que se enviaría
+              </Boton>
+            </div>
+          ) : null}
+        </section>
       ) : null}
 
       {hallazgos.length ? (
-        <div className="border border-slate-200 rounded-lg overflow-hidden">
-          <div className="bg-slate-50 p-3 border-b border-slate-200 flex flex-wrap items-center gap-3 text-sm">
-            <span className="font-medium text-slate-700 mr-auto">
-              {visibles.length === hallazgos.length ? `${hallazgos.length} hallazgos` : `${visibles.length} de ${hallazgos.length} hallazgos`}
-            </span>
-            <select
-              className="p-1.5 border border-slate-300 rounded-md bg-white"
-              value={filtroGravedad}
-              onChange={(e) => setFiltroGravedad(e.target.value as GravedadIA | '')}
-            >
-              <option value="">Todas las gravedades</option>
-              {(Object.keys(GRAVEDADES_IA) as GravedadIA[]).map((g) => (
-                <option key={g} value={g}>
-                  {GRAVEDADES_IA[g]} ({porGravedad(g)})
-                </option>
-              ))}
-            </select>
-            <select
-              className="p-1.5 border border-slate-300 rounded-md bg-white"
-              value={filtroCategoria}
-              onChange={(e) => setFiltroCategoria(e.target.value as CategoriaIA | '')}
-            >
-              <option value="">Todas las categorías</option>
-              {categoriasPresentes.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORIAS_IA[c]}
-                </option>
-              ))}
-            </select>
+        <Panel
+          titulo="Hallazgos"
+          icono="flag"
+          subtitulo={
+            visibles.length === hallazgos.length
+              ? `${cifra(hallazgos.length)} hallazgos`
+              : `${cifra(visibles.length)} de ${cifra(hallazgos.length)} hallazgos`
+          }
+          accion={
+            fin && !fin.soloEstimar && !ejecutando ? (
+              <Boton icono="download" onClick={descargarExcel}>
+                Descargar Excel
+              </Boton>
+            ) : null
+          }
+        >
+          <div className="flex flex-wrap items-start gap-x-8 gap-y-4 px-5 pb-5">
+            <Segmentado<GravedadIA | ''>
+              id="filtroGravedad"
+              etiqueta="Gravedad"
+              valor={filtroGravedad}
+              onChange={setFiltroGravedad}
+              opciones={[
+                { valor: '', texto: 'Todas' },
+                ...(Object.keys(GRAVEDADES_IA) as GravedadIA[]).map((g) => ({
+                  valor: g,
+                  texto: `${GRAVEDADES_IA[g]} (${cifra(porGravedad(g))})`,
+                })),
+              ]}
+            />
+            <Selector
+              id="filtroCategoria"
+              etiqueta="Categoría"
+              valor={filtroCategoria}
+              onChange={(v) => setFiltroCategoria(v as CategoriaIA | '')}
+              opciones={[
+                { valor: '', texto: 'Todas las categorías' },
+                ...categoriasPresentes.map((c) => ({ valor: c, texto: CATEGORIAS_IA[c] })),
+              ]}
+            />
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+          <div className="ev-tabla-contenedor">
+            <table className="ev-tabla ev-tabla--compacta">
               <thead>
-                <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                  <th className="p-3 font-medium">Actividad</th>
-                  <th className="p-3 font-medium">Problema</th>
-                  <th className="p-3 font-medium w-1/4">Texto original</th>
-                  <th className="p-3 font-medium w-1/4">Sugerencia</th>
-                  <th className="p-3 font-medium w-1/4">Motivo</th>
+                <tr>
+                  <th scope="col">Actividad</th>
+                  <th scope="col">Problema</th>
+                  <th scope="col">Texto original</th>
+                  <th scope="col">Sugerencia</th>
+                  <th scope="col">Motivo</th>
                 </tr>
               </thead>
               <tbody>
                 {visibles.map((h, i) => (
-                  <tr key={`${h.guid}-${i}`} className="border-b border-slate-100 align-top">
-                    <td className="p-3">
-                      <a href={h.enlace} target="_blank" rel="noreferrer" className="font-medium text-[#2a40b3] hover:underline break-all">
-                        {h.codigo}
-                      </a>
-                      <span className="block text-xs text-slate-500">{h.tipo}</span>
-                    </td>
-                    <td className="p-3">
-                      <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-medium ${ESTILO_GRAVEDAD[h.gravedad]}`}>
-                        {GRAVEDADES_IA[h.gravedad]}
+                  <tr key={`${h.guid}-${i}`} className="*:align-top">
+                    <td>
+                      <span className="ev-tabla__principal whitespace-nowrap">
+                        <a href={h.enlace} target="_blank" rel="noreferrer">
+                          {h.codigo}
+                        </a>
                       </span>
-                      <span className="block mt-1 text-xs text-slate-700">{CATEGORIAS_IA[h.categoria]}</span>
-                      <span className="block text-xs text-slate-500">{UBICACIONES_IA[h.ubicacion]}</span>
+                      <span className="ev-tabla__secundario">{h.tipo}</span>
                     </td>
-                    <td className="p-3 text-slate-600 whitespace-pre-wrap">{h.fragmento}</td>
-                    <td className="p-3 text-emerald-800 bg-emerald-50/50 whitespace-pre-wrap">{h.sugerencia}</td>
-                    <td className="p-3 text-xs text-slate-600">{h.motivo}</td>
+                    <td>
+                      <Estado tipo={ESTADO_GRAVEDAD[h.gravedad]}>{GRAVEDADES_IA[h.gravedad]}</Estado>
+                      <span className="ev-tabla__principal mt-1 min-w-40 font-normal">{CATEGORIAS_IA[h.categoria]}</span>
+                      <span className="ev-tabla__secundario">{UBICACIONES_IA[h.ubicacion]}</span>
+                    </td>
+                    <td className="whitespace-pre-wrap">{h.fragmento}</td>
+                    <td className="whitespace-pre-wrap">{h.sugerencia}</td>
+                    <td className="text-neutro-500">{h.motivo}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Panel>
       ) : fin && !fin.soloEstimar && !ejecutando ? (
-        <Reposo texto="La IA no ha encontrado problemas en las actividades revisadas" />
+        <Vacio
+          icono="check-circle"
+          titulo="La IA no ha encontrado problemas"
+          texto="Ninguna de las actividades revisadas tiene hallazgos."
+        />
       ) : !ejecutando && !logs.length && !fin ? (
-        <Reposo texto="Introduce el código padre de un libro para revisarlo con IA" />
+        <Vacio titulo="Aún no hay ninguna revisión" texto="Introduce el código padre de un libro y pulsa Revisar con IA." />
       ) : null}
+
+      {ejecutando || logs.length ? <Registro logs={logs} activa={ejecutando} /> : null}
     </div>
   );
 }

@@ -15,8 +15,10 @@ services:
       # Se entra por http://IP:8080, sin certificado: la cookie de sesión no puede
       # exigir HTTPS o el navegador la descarta. Quítalo si se sirve por HTTPS.
       COOKIE_SECURE: "false"
+    # Puerto del servidor por el que se entra (http://IP:puerto). Se cambia con
+    # INSPECTOR_PUERTO en .env; dentro del contenedor siempre es 8080.
     ports:
-      - "8080:8080"
+      - "${INSPECTOR_PUERTO:-8080}:8080"
     logging:
       driver: json-file
       options:

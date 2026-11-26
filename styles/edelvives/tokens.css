@@ -1,0 +1,890 @@
+/* Copia de project/tokens.css del «Sistema de diseño Edelvives» (ver styles/edelvives/LEEME.md).
+   Sin cambios salvo los @font-face del final, que se han quitado: Titillium Web se carga con
+   next/font/local en app/layout.tsx, y Barlow y Roboto Mono no se usan en interfaces. */
+/* Sistema de diseño Edelvives — generated from tokens.json */
+:root, [data-theme="blanco"] {
+  --naranja-100: #ffecd4; /* Superficie teñida de marca. Interfaces: fondo de tarjeta destacada, etiquetas y realces; sobre ella el texto pequeño va en neutro-700 y el titular de marca en naranja-600. Documentos: página naranja suave, caja 1 y tarjeta KPI. CMYK 0/10/25/0 (FOGRA39). */
+  --naranja-300: #ffaf73; /* Solo interfaces: fondo o borde de un elemento de marca en estado deshabilitado. No tiene valor CMYK (solo pantalla). */
+  --naranja-400: #ff801f; /* Naranja sobre negro. Interfaces: texto, iconos, filetes y subrayado de navegación sobre neutro-800 sólido (8,36:1); nunca sobre gradient-oscuro. Documentos: texto naranja pequeño sobre fondo oscuro, CMYK 0/60/100/0 (FOGRA39). Presentaciones: es el acento de los dos temas (ver pres-acento). */
+  --naranja-500: #f56a00; /* Color de identidad. Interfaces: fondo de botón primario, banners y secciones destacadas; como texto, solo grande (≥ 24 px, o ≥ 19 px SemiBold) y solo sobre neutro-000 (3,02:1). Nunca texto pequeño, nunca sobre negro ni sobre fondos teñidos. Documentos: filetes, cubierta, fondos y texto de 12 pt o más, CMYK 0/70/100/0 (FOGRA39); en el PDF digital, entre 12 y 17 pt en Regular queda por debajo del 4,5:1 de WCAG (es la regla del sistema de documentos y se mantiene: resérvalo a cifras, citas y titulares). Presentaciones: fondo de la portada y de la portadilla del tema negro. Nunca fondo de etiqueta. */
+  --naranja-600: #d95003; /* Interfaces: hover de elementos de marca y titular de marca (texto grande) sobre neutro-100, neutro-200 o naranja-100 (3,53–3,76:1). Documentos: texto naranja de 11 pt o menos sobre fondo claro (cabecera de página, cabecera de tabla), CMYK 0/75/100/10 (FOGRA39). Sobre blanco da 4,12:1: suficiente en SemiBold a partir de 14 pt; en PDF digital, evita párrafos en este color. */
+  --naranja-700: #bd4200; /* Solo interfaces: estado pressed de elementos de marca y enlace de marca en texto pequeño (5,33:1 sobre blanco). Ningún otro texto pequeño lleva naranja. Sin CMYK. */
+  --neutro-000: #ffffff; /* Blanco puro. Fondo de página y de tarjeta en interfaces y documentos; fondo del tema blanco de presentaciones; texto sobre naranja-500 grande, sobre neutro-800 y sobre gradient-oscuro. CMYK 0/0/0/0 (FOGRA39). */
+  --neutro-100: #f7f4f2; /* Interfaces: fondo general de página y superficies contenedoras; drawer de la cabecera interna; footer público claro. Documentos: página gris, caja 3, bloque de métrica y filas alternas de tabla. Presentaciones: texto del tema negro (ver pres-texto). CMYK 0/0/2/6 (FOGRA39, solo amarillo y negro). */
+  --neutro-200: #f0edea; /* Interfaces: bordes de tarjeta y panel, divisores claros, fondo de cabecera de tabla, sombra baja. Documentos: contenedores, pista de barras y filas alternas. CMYK 0/0/4/15 (FOGRA39, solo amarillo y negro). */
+  --neutro-300: #d8d5ce; /* Valor de pantalla (interfaces): bordes decorativos (tarjetas, paneles, tablas), divisores de la cabecera interna, sombra alta y borde de controles deshabilitados. Nunca borde de un control activo: 1,47:1 sobre blanco, por debajo del 3:1 de WCAG 2.1 (1.4.11). En documentos y presentaciones se usa neutro-300-doc. CMYK 0/0/7/28 (FOGRA39, solo amarillo y negro). */
+  --neutro-300-doc: #dbd5ce; /* Variante de documentos y presentaciones del neutro-300. Documentos: filetes, bordes y conectores, cuadrícula de gráficas, puntos guía del índice y fondo de la página especial gris, CMYK 0/0/7/28 (FOGRA39, solo amarillo y negro). Presentaciones: barras no destacadas del tema negro.¿te refieres */
+  --neutro-400: #a39b93; /* Interfaces: texto e iconos deshabilitados. Presentaciones: texto secundario del tema negro (notas, pies, ejes, número de página; 7,7:1 sobre negro). CMYK 0/0/6/45 (FOGRA39, solo amarillo y negro). */
+  --neutro-500: #706b65; /* Texto secundario. Interfaces: texto atenuado sobre neutro-000 (5,3:1) y borde de los controles (campos, selectores, casillas, radios, botones cuadrados y específicos), que exige 3:1. Documentos: pies, etiquetas, notas y pie de página, CMYK 0/0/7/60 (FOGRA39, solo amarillo y negro). */
+  --neutro-600: #4a4540; /* Solo interfaces: texto secundario oscuro, subtítulos y enlaces del footer público sobre fondo claro. CMYK 0/0/8/80 (FOGRA39, solo amarillo y negro).refieres a que los revise aquí? */
+  --neutro-700: #222222; /* Interfaces: texto de cuerpo y titulares primarios sobre neutro-000, neutro-100, neutro-200 y naranja-100. CMYK 0/0/10/90 (FOGRA39, solo amarillo y negro). */
+  --neutro-800: #000000; /* Negro. Interfaces: texto sobre naranja-500 y sobre gradient-naranja-1, banda de la cabecera externa, texto de la cabecera interna. Documentos: todo el texto de cuerpo y los títulos, siempre K100 puro, CMYK 0/0/0/100 (FOGRA39). Presentaciones: fondo del tema negro y fecha de la portada. */
+  --neutro-900: #181614; /* Solo documentos: negro enriquecido para fondos grandes (página especial oscura, banda lateral oscura). Nunca en texto. CMYK 20/20/20/100 (FOGRA39): única excepción a los neutros con solo amarillo y negro. */
+  --azul-focus: #2650c5; /* Solo interfaces: anillo de foco de teclado (2 px sólido, 2 px de separación) sobre fondos claros (5,9–6,9:1). Sobre neutro-800 el anillo es neutro-000 y sobre naranja-500, neutro-800. */
+  --verde-light: #d1f7e8; /* Solo interfaces · estado Éxito: fondo del mensaje o del texto de ayuda. Reservado a estados, alertas y notificaciones; nunca decorativo ni de marca. */
+  --verde-base: #20ba76; /* Solo interfaces · estado Éxito: borde y acento (en un input con error, el borde). No es color de texto. */
+  --verde-dark: #0d6b43; /* Solo interfaces · estado Éxito: texto e icono del mensaje, sobre verde-light o neutro-000. Acompáñalo siempre de una palabra o un icono: el color solo no basta. */
+  --amarillo-light: #fff3d0; /* Solo interfaces · estado Aviso: fondo del mensaje o del texto de ayuda. Reservado a estados, alertas y notificaciones; nunca decorativo ni de marca. */
+  --amarillo-base: #ffb521; /* Solo interfaces · estado Aviso: borde y acento (en un input con error, el borde). No es color de texto. */
+  --amarillo-dark: #886200; /* Solo interfaces · estado Aviso: texto e icono del mensaje, sobre amarillo-light o neutro-000. Acompáñalo siempre de una palabra o un icono: el color solo no basta. */
+  --rojo-light: #fad4d8; /* Solo interfaces · estado Error: fondo del mensaje o del texto de ayuda. Reservado a estados, alertas y notificaciones; nunca decorativo ni de marca. */
+  --rojo-base: #d0021b; /* Solo interfaces · estado Error: borde y acento (en un input con error, el borde). No es color de texto. */
+  --rojo-dark: #720010; /* Solo interfaces · estado Error: texto e icono del mensaje, sobre rojo-light o neutro-000. Acompáñalo siempre de una palabra o un icono: el color solo no basta. */
+  --amarillo-100: #fff2ce; /* Documentos · Amarillo 100: sombreado de las filas de referencia de tabla cuya serie va en amarillo-500. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/5/25/0 (FOGRA39). */
+  --amarillo-200: #ffe7ac; /* Documentos · Amarillo 200: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/10/40/0 (FOGRA39). */
+  --amarillo-300: #ffdb7c; /* Documentos · Amarillo 300: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/15/60/0 (FOGRA39). */
+  --amarillo-400: #ffce45; /* Documentos · Amarillo 400: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/20/80/0 (FOGRA39). */
+  --amarillo-500: #fbb400; /* Documentos y presentaciones · Amarillo 500, tono principal: serie n.º 4 de las gráficas (después de naranja-500 en documentos y de pres-acento en presentaciones) y diferenciación de recuadros o etiquetas. Solo cuando hace falta diferenciar. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/33/100/0 (FOGRA39). */
+  --amarillo-600: #e59a00; /* Documentos · Amarillo 600: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/40/100/10 (FOGRA39). */
+  --amarillo-700: #d88100; /* Documentos · Amarillo 700: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/50/100/15 (FOGRA39). */
+  --amarillo-800: #ba6900; /* Documentos · Amarillo 800: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. Valor RGB ajustado a su CMYK (noviembre 2026). CMYK 0/55/100/30 (FOGRA39). */
+  --rojo-100: #ffe4e2; /* Documentos · Rojo 100: sombreado de las filas de referencia de tabla cuya serie va en rojo-500. CMYK 0/13/9/0 (FOGRA39). */
+  --rojo-200: #ffd0cc; /* Documentos · Rojo 200: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 0/26/15/0 (FOGRA39). */
+  --rojo-300: #ffaaa1; /* Documentos · Rojo 300: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 0/43/30/0 (FOGRA39). */
+  --rojo-400: #ff725f; /* Documentos · Rojo 400: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 0/67/59/0 (FOGRA39). */
+  --rojo-500: #ee370a; /* Documentos y presentaciones · Rojo 500, tono principal: serie n.º 7 de las gráficas (después de naranja-500 en documentos y de pres-acento en presentaciones) y diferenciación de recuadros o etiquetas. Solo cuando hace falta diferenciar. CMYK 0/100/100/0 (FOGRA39). */
+  --rojo-600: #be2600; /* Documentos · Rojo 600: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 0/100/100/15 (FOGRA39). */
+  --rojo-700: #8f1a00; /* Documentos · Rojo 700: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 0/100/100/45 (FOGRA39). */
+  --rojo-800: #620f00; /* Documentos · Rojo 800: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 0/100/100/70 (FOGRA39). */
+  --verde-100: #daf7cd; /* Documentos · Verde 100: sombreado de las filas de referencia de tabla cuya serie va en verde-500. CMYK 16/0/22/0 (FOGRA39). */
+  --verde-200: #c9edb8; /* Documentos · Verde 200: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 25/0/34/0 (FOGRA39). */
+  --verde-300: #aadc91; /* Documentos · Verde 300: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 38/1/52/0 (FOGRA39). */
+  --verde-400: #82c55c; /* Documentos · Verde 400: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 55/0/78/1 (FOGRA39). */
+  --verde-500: #59ae09; /* Documentos y presentaciones · Verde 500, tono principal: serie n.º 3 de las gráficas (después de naranja-500 en documentos y de pres-acento en presentaciones) y diferenciación de recuadros o etiquetas. Solo cuando hace falta diferenciar. CMYK 65/0/100/5 (FOGRA39). */
+  --verde-600: #448900; /* Documentos · Verde 600: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 64/0/100/31 (FOGRA39). */
+  --verde-700: #316600; /* Documentos · Verde 700: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 64/0/100/56 (FOGRA39). */
+  --verde-800: #1f4500; /* Documentos · Verde 800: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 60/0/95/75 (FOGRA39). */
+  --azul-100: #dbe8ff; /* Documentos · Azul 100: sombreado de las filas de referencia de tabla cuya serie va en azul-500. CMYK 16/8/2/0 (FOGRA39). */
+  --azul-200: #bfd6ff; /* Documentos · Azul 200: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 28/13/0/0 (FOGRA39). */
+  --azul-300: #91b5f5; /* Documentos · Azul 300: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 46/25/0/0 (FOGRA39). */
+  --azul-400: #5c8bdf; /* Documentos · Azul 400: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 65/42/0/0 (FOGRA39). */
+  --azul-500: #2760c8; /* Documentos y presentaciones · Azul 500, tono principal: serie n.º 2 de las gráficas (después de naranja-500 en documentos y de pres-acento en presentaciones) y diferenciación de recuadros o etiquetas. Solo cuando hace falta diferenciar. CMYK 80/65/0/0 (FOGRA39). */
+  --azul-600: #1248a8; /* Documentos · Azul 600: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 95/75/0/1 (FOGRA39). */
+  --azul-700: #033285; /* Documentos · Azul 700: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 99/84/0/13 (FOGRA39). */
+  --azul-800: #001f5d; /* Documentos · Azul 800: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 100/84/0/46 (FOGRA39). */
+  --morado-100: #ebe3ff; /* Documentos · Morado 100: sombreado de las filas de referencia de tabla cuya serie va en morado-500. CMYK 11/12/0/0 (FOGRA39). */
+  --morado-200: #dcccff; /* Documentos · Morado 200: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 19/21/0/0 (FOGRA39). */
+  --morado-300: #bfa6f2; /* Documentos · Morado 300: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 33/36/0/0 (FOGRA39). */
+  --morado-400: #9b77dc; /* Documentos · Morado 400: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 51/55/0/0 (FOGRA39). */
+  --morado-500: #7a45c4; /* Documentos y presentaciones · Morado 500, tono principal: serie n.º 5 de las gráficas (después de naranja-500 en documentos y de pres-acento en presentaciones) y diferenciación de recuadros o etiquetas. Solo cuando hace falta diferenciar. CMYK 69/75/0/0 (FOGRA39). */
+  --morado-600: #622da4; /* Documentos · Morado 600: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 80/90/0/0 (FOGRA39). */
+  --morado-700: #491981; /* Documentos · Morado 700: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 87/100/0/4 (FOGRA39). */
+  --morado-800: #32085c; /* Documentos · Morado 800: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 90/99/0/39 (FOGRA39). */
+  --rosa-100: #ffe6ee; /* Documentos · Rosa 100: sombreado de las filas de referencia de tabla cuya serie va en rosa-500. CMYK 4/12/4/0 (FOGRA39). */
+  --rosa-200: #ffd5e4; /* Documentos · Rosa 200: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 1/23/4/0 (FOGRA39). */
+  --rosa-300: #ffb5d1; /* Documentos · Rosa 300: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 3/38/6/0 (FOGRA39). */
+  --rosa-400: #ff88ba; /* Documentos · Rosa 400: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 2/58/6/0 (FOGRA39). */
+  --rosa-500: #fd4fa3; /* Documentos y presentaciones · Rosa 500, tono principal: serie n.º 6 de las gráficas (después de naranja-500 en documentos y de pres-acento en presentaciones) y diferenciación de recuadros o etiquetas. Solo cuando hace falta diferenciar. CMYK 2/80/4/0 (FOGRA39). */
+  --rosa-600: #d12c81; /* Documentos · Rosa 600: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 8/92/3/9 (FOGRA39). */
+  --rosa-700: #a30a60; /* Documentos · Rosa 700: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 10/96/4/31 (FOGRA39). */
+  --rosa-800: #720041; /* Documentos · Rosa 800: gama auxiliar para diferenciar series o recuadros cuando el tono 500 no basta. CMYK 16/98/8/57 (FOGRA39). */
+  --pres-fondo: #ffffff; /* Presentaciones: fondo de todas las diapositivas salvo la portada (y la portadilla del tema negro). */
+  --pres-texto: #1f1f1f; /* Presentaciones: texto, epígrafes, titulares de campaña y celdas, sobre pres-fondo (16,5:1 en blanco; 19,2:1 en negro). */
+  --pres-texto-2: #5c5c5c; /* Presentaciones: texto secundario (notas, fuentes, pies, ejes y número de página) sobre pres-fondo (6,7:1 en blanco; 7,7:1 en negro). */
+  --pres-acento: #ff801f; /* Presentaciones: acento de los dos temas, el mismo valor que naranja-400. Título de diapositiva (Light 90 px), cifras, filetes, etiquetas, cabecera de tabla y una sola línea destacada por titular. Contraste: 8,4:1 sobre negro; sobre blanco solo 2,5:1, por debajo del 3:1 de texto grande. Es el valor del Figma y se mantiene: en el tema blanco, úsalo solo en tamaños grandes y nunca en texto corrido. */
+  --pres-separador: #cccccc; /* Presentaciones: separadores de 1 px (bloques, métricas, agenda, línea de proceso). */
+  --pres-barra: #b8b8b8; /* Presentaciones: barras no destacadas del gráfico de barras. */
+  --pres-marcador: #efedeb; /* Presentaciones: fondo del marcador «Imagen sugerida» cuando falta una fotografía aprobada. */
+  --pres-serie-1: #ff801f; /* Presentaciones: serie de datos n.º 1 (donut y leyendas). El dato protagonista va siempre aquí, en acento. */
+  --pres-serie-2: #b8b8b8; /* Presentaciones: serie de datos n.º 2 (donut y leyendas). Rampa neutra del tema, en este orden. */
+  --pres-serie-3: #8c8c8c; /* Presentaciones: serie de datos n.º 3 (donut y leyendas). Rampa neutra del tema, en este orden. */
+  --pres-serie-4: #5c5c5c; /* Presentaciones: serie de datos n.º 4 (donut y leyendas). Rampa neutra del tema, en este orden. */
+  --pres-serie-5: #dedede; /* Presentaciones: serie de datos n.º 5 (donut y leyendas). Rampa neutra del tema, en este orden. */
+  --pres-grafica-1: var(--pres-acento); /* Presentaciones · gama de gráficas, serie 1: el dato protagonista, en el acento del tema (8,4:1 sobre negro; 2,5:1 sobre blanco). */
+  --pres-grafica-2: var(--azul-500); /* Presentaciones · gama de gráficas, serie 2: azul-500, el mismo color y orden que en las gráficas de documentos. 5,84:1 sobre blanco y 3,59:1 sobre negro. */
+  --pres-grafica-3: var(--verde-500); /* Presentaciones · gama de gráficas, serie 3: verde-500, el mismo color y orden que en las gráficas de documentos. 2,81:1 sobre blanco y 7,48:1 sobre negro. En el tema blanco no llega a 3:1: no lo uses como serie sobre blanco salvo con leyenda y valor junto a cada sector o barra, o sáltalo. */
+  --pres-grafica-4: var(--amarillo-500); /* Presentaciones · gama de gráficas, serie 4: amarillo-500, el mismo color y orden que en las gráficas de documentos. 1,81:1 sobre blanco y 11,63:1 sobre negro. En el tema blanco no llega a 3:1: no lo uses como serie sobre blanco salvo con leyenda y valor junto a cada sector o barra, o sáltalo. */
+  --pres-grafica-5: var(--morado-500); /* Presentaciones · gama de gráficas, serie 5: morado-500, el mismo color y orden que en las gráficas de documentos. 6,04:1 sobre blanco y 3,48:1 sobre negro. */
+  --pres-grafica-6: var(--rosa-500); /* Presentaciones · gama de gráficas, serie 6: rosa-500, el mismo color y orden que en las gráficas de documentos. 3,08:1 sobre blanco y 6,82:1 sobre negro. */
+  --pres-grafica-7: var(--rojo-500); /* Presentaciones · gama de gráficas, serie 7: rojo-500, el mismo color y orden que en las gráficas de documentos. 4,05:1 sobre blanco y 5,19:1 sobre negro. */
+  --pres-portadilla-fondo: #ffffff; /* Presentaciones: fondo de la portadilla entre bloques; en el tema negro es naranja-500. */
+  --pres-portadilla-texto: #1f1f1f; /* Presentaciones: titular, etiqueta, bajada y lema de la portadilla sobre pres-portadilla-fondo. */
+  --pres-portada-fondo: var(--naranja-500); /* Presentaciones: fondo de la portada en los dos temas. Sobre ella, texto neutro-000 y fecha neutro-800. */
+  --sombra-baja: 0px 0px 10px 0px #f0edea; /* Nivel 1: tarjetas y contenedores (opcional). */
+  --sombra-alta: 0px 0px 10px 0px #d8d5ce; /* Nivel 2: flotantes y modales. */
+  --sombra-cabecera: 0px 2px 10px 0px #f0edea; /* Separación de la cabecera interna respecto a la página. */
+}
+[data-theme="negro"] {
+  --pres-fondo: #000000;
+  --pres-texto: #f7f4f2;
+  --pres-texto-2: #a39b93;
+  --pres-acento: #ff801f;
+  --pres-separador: #393532;
+  --pres-barra: #dbd5ce;
+  --pres-marcador: #1c1a18;
+  --pres-serie-1: #ff801f;
+  --pres-serie-2: #dbd5ce;
+  --pres-serie-3: #a39b93;
+  --pres-serie-4: #706b65;
+  --pres-serie-5: #4a4541;
+  --pres-grafica-1: var(--pres-acento);
+  --pres-grafica-2: var(--azul-500);
+  --pres-grafica-3: var(--verde-500);
+  --pres-grafica-4: var(--amarillo-500);
+  --pres-grafica-5: var(--morado-500);
+  --pres-grafica-6: var(--rosa-500);
+  --pres-grafica-7: var(--rojo-500);
+  --pres-portadilla-fondo: #f56a00;
+  --pres-portadilla-texto: #ffffff;
+  --pres-portada-fondo: var(--naranja-500);
+}
+:root {
+  --space-05: 4px; /* Separación mínima: icono-texto en etiquetas, gap entre iconos de cabecera en móvil. */
+  --space-1: 8px; /* Separación interna pequeña; padding horizontal de etiqueta. */
+  --space-2: 16px; /* Margen de página y gutter en móvil; gap entre iconos de cabecera en escritorio. */
+  --space-3: 24px; /* Gutter de escritorio; padding de tarjeta (opción compacta); sangría de cita. */
+  --space-4: 32px; /* Padding de tarjeta (opción amplia) y de modal; margen de página en tableta; separación entre enlaces de navegación. */
+  --space-5: 40px; /* Margen horizontal de página en escritorio. */
+  --space-6: 48px; /* Separación entre bloques de una sección. */
+  --space-8: 64px; /* Separación entre secciones. */
+  --radius-none: 0px; /* Secciones full-bleed y elementos rectos. */
+  --tag-radius: 2px; /* Solo etiquetas (tags y badges): casi rectas para que nunca parezcan un botón. */
+  --radius-sm: 4px; /* Campos de formulario, selectores, áreas de texto, contadores y etiquetas de estado. */
+  --radius-md: 8px; /* Avisos, paneles de tabla, KPI y tarjetas de progreso. */
+  --radius-lg: 16px; /* Tarjetas y modales. */
+  --radius-full: 999px; /* Botones y chips (píldora). Nunca en etiquetas. */
+  --gradient-naranja-1: linear-gradient(135deg, #ED7011 0%, #FFB521 100%); /* Texto obligatorio neutro-800, en cualquier tamaño (6,93:1 en el peor extremo). El blanco está prohibido. */
+  --gradient-naranja-2: linear-gradient(135deg, #9A0000 0%, #ED7011 100%); /* Texto obligatorio neutro-000 y solo grande (3,03:1): titulares sí, párrafos no. */
+  --gradient-oscuro: linear-gradient(135deg, #222222 0%, #706B65 100%); /* Texto obligatorio neutro-000 en cualquier tamaño (5,28:1). Nunca naranja-400 encima. */
+  --z-header: 50; /* Barra de navegación fija. */
+  --z-dropdown: 75; /* Menús desplegables y selects abiertos. */
+  --z-drawer: 100; /* Menú móvil a pantalla completa. */
+  --z-modal: 200; /* Diálogos y modales, siempre por delante del drawer. */
+  --z-tooltip: 300; /* Tooltips, visibles incluso sobre un modal. */
+  --boton-alto: 40px; /* Cuerpo visual de todo botón. */
+  --boton-area: 48px; /* Área táctil del botón primario (44 px en el resto). */
+  --area-tactil: 44px; /* Área táctil mínima de cualquier control o icono. */
+  --input-alto: 40px; /* Alto de input de formulario y de selector (borde incluido). Mismo alto que el cuerpo de los botones; el label asociado, que también enfoca el campo, completa el área táctil. */
+  --etiqueta-alto: 20px; /* Alto máximo de etiqueta. Nunca 24 px o más. */
+  --icono: 24px; /* Tamaño de icono Feather (trazo 1,5 px, sin relleno). */
+  --foco-anillo: 2px; /* Grosor y separación del anillo de foco. */
+  --filete-acento: 1px; /* Filete de acento por defecto. */
+  --filete-acento-fuerte: 2px; /* Filete de acento máximo (lectura a distancia). Nunca más. */
+  --regla-titular: 64px; /* Ancho de la regla bajo un titular de sección (margen superior 16 px). */
+  --cabecera-alto: 48px; /* Alto de la cabecera en escritorio (≥ 1024 px). */
+  --cabecera-alto-movil: 40px; /* Alto de la cabecera por debajo de 1024 px. */
+  --logo-caja: 180px; /* Recuadro naranja-500 del logotipo en la cabecera externa, escritorio. */
+  --logo-caja-movil: 160px; /* Recuadro naranja-500 en la cabecera externa por debajo de 1024 px. */
+  --logo-min-ancho: 110px; /* Ancho mínimo del logotipo en cualquier uso (alto mínimo 14 px). */
+  --isotipo: 30px; /* Isotipo de la cabecera interna en todos los tamaños, junto al nombre de producto (26 px por debajo de 768 px). */
+  --nav-separacion: 32px; /* Separación entre enlaces de navegación de escritorio. */
+  --nav-subrayado: 4px; /* Subrayado de hover/seleccionado en navegación. Es un estado, no un acento. */
+  --bp-movil: 376px; /* Móvil: 2 columnas, margen 16 px, gutter 16 px. */
+  --bp-tableta: 768px; /* Tableta: 6 columnas, margen 32 px, gutter 16 px. */
+  --bp-escritorio: 1024px; /* Escritorio: 12 columnas, margen 40 px, gutter 24 px. Por debajo aparece la hamburguesa. */
+  --contenedor-max: 1280px; /* Ancho máximo del contenido. Es límite de layout, no de lectura. */
+  --medida-texto: 65ch; /* Ancho máximo de texto corrido. */
+  --medida-titular: 30ch; /* Ancho máximo de titular (20ch en Display/Hero). */
+  --doc-pagina: 595.276pt 841.89pt; /* A4, 210 × 297 mm. */
+  --doc-margen-lateral: 70.866pt; /* 25 mm a cada lado, también en cubierta y contraportada. */
+  --doc-margen-superior: 30pt; /* Zona de cabecera (cabecera entre y 30 e y 60). */
+  --doc-margen-inferior: 50pt; /* Zona de pie; línea de pie en y 772. */
+  --doc-cubierta-vertical: 57pt; /* Margen superior e inferior de cubierta y contraportada. */
+  --doc-ancho-util: 453.544pt; /* Ancho de la caja de texto (4 columnas). */
+  --doc-columna: 100.63pt; /* Columna de la rejilla de 4. */
+  --doc-medianil: 17.008pt; /* Medianil de la rejilla (6 mm). */
+  --doc-medianil-texto: 28.346pt; /* Medianil entre dos columnas de texto (10 mm); solo si las dos son texto. */
+  --doc-texto-1-columna: 335.906pt; /* Ancho máximo del texto corrido largo (3 de 4 columnas). */
+  --doc-separacion-bloques: 16pt; /* Separación constante entre bloques. */
+  --doc-separacion-secciones: 24pt; /* Separación entre secciones. */
+  --doc-parrafo-despues: 12pt; /* Espacio tras cada párrafo de cuerpo. */
+  --doc-titulo-filete: 8pt; /* Distancia entre H1 y su filete naranja (64 × 4 pt; 48 pt con banda lateral). */
+  --doc-relleno-caja: 14pt; /* Relleno interior de las cajas destacadas. */
+  --doc-relleno-kpi: 12pt; /* Relleno de la tarjeta KPI (esquinas de 4 pt). */
+  --doc-relleno-metrica: 16pt; /* Relleno del bloque de métrica (esquinas de 4 pt). */
+  --doc-sangria-cita: 16pt; /* Sangría de la cita destacada tras su filete de 1 pt. */
+  --doc-fila-tabla: 36pt; /* Alto de fila de tabla (cabecera 32 pt). */
+  --doc-vineta: 5pt; /* Viñeta de lista: círculo naranja-500. */
+  --doc-barra: 12pt; /* Alto de la pista de barras (neutro-200, radio 2 pt). */
+  --doc-logo-ancho: 140pt; /* Ancho base del logotipo (alto 17,9 pt). Mínimo 25 mm en el archivo de InDesign. */
+  --doc-sangrado: 5mm; /* Sangrado del archivo de InDesign para imprenta. */
+  --doc-c-cuerpo: 10pt/14pt; /* Documentación · Cuerpo · Titillium Regular 10/14 pt · negro. Texto corrido; párrafo alemán con doc-c-parrafo-despues. Interlineado propio del registro, como el 11/16 del dossier: no se recalcula con la regla general de la skill de ortotipografía. */
+  --doc-c-entradilla: 11pt/15pt; /* Documentación · Entradilla · SemiBold 11/15 pt · negro. */
+  --doc-c-h1: 18pt/22pt; /* Documentación · Título 1 · SemiBold 18/22 pt · negro, número en naranja-500; filete naranja-500 de 32 × 3 pt a 6 pt (doc-c-titulo-filete). */
+  --doc-c-h2: 13pt/17pt; /* Documentación · Título 2 · SemiBold 13/17 pt · negro; número decimal (1.1) en el color del texto. */
+  --doc-c-h3: 11pt/15pt; /* Documentación · Título 3 · SemiBold 11/15 pt · negro. */
+  --doc-c-h4: 10pt/14pt; /* Documentación · Título 4 · SemiBold 10/14 pt · negro; mismo cuerpo que el texto, se distingue por el peso. */
+  --doc-c-nota-margen: 9pt/12pt; /* Documentación · Nota al margen · Regular 9/12 pt · negro, con Etiqueta encima y filete superior de 0,5 pt neutro-300-doc. Va en la 4.ª columna. */
+  --doc-c-nota: 8pt/11pt; /* Documentación · Nota y pie de tabla · Italic 8/11 pt · neutro-500. También notas al pie en Word y Google Docs. */
+  --doc-c-tabla-cabecera: 9pt/12pt; /* Documentación · Tabla / Cabecera · SemiBold 9/12 pt · naranja-600 · MAYÚSCULAS (las aplica el estilo), +3 %. */
+  --doc-c-tabla-celda: 10pt/14pt; /* Documentación · Tabla / Celda · Regular 10/14 pt · negro; cifras tabulares. */
+  --doc-c-codigo: 10pt/14pt; /* Documentación · Código, rutas y nombres de campo · Roboto Mono Regular 10/14 pt · negro. En bloque, sobre neutro-100 con relleno doc-c-relleno-codigo. */
+  --doc-c-portada-titulo: 32pt/36pt; /* Documentación · Portada / Título · Light 32/36 pt · blanco sobre naranja-500, filete blanco de 32 × 3 pt encima. */
+  --doc-c-portada-subtitulo: 13pt/17pt; /* Documentación · Portada / Subtítulo · Regular 13/17 pt · negro. */
+  --doc-c-parrafo-despues: 6pt; /* Documentación · Espacio tras cada párrafo de cuerpo (dossier: 12 pt). */
+  --doc-c-separacion-bloques: 8pt; /* Documentación · Separación entre bloques (dossier: 16 pt). */
+  --doc-c-separacion-secciones: 16pt; /* Documentación · Separación antes de un Título 2 (dossier: 24 pt). */
+  --doc-c-titulo-filete: 32pt 3pt; /* Documentación · Filete naranja-500 bajo el Título 1: ancho × alto, a 6 pt del título (dossier: 64 × 4 a 8 pt). */
+  --doc-c-fila-tabla: 20pt; /* Documentación · Alto mínimo de fila de tabla; cabecera 18 pt (dossier: 36 y 32). */
+  --doc-c-vineta: 4pt; /* Documentación · Viñeta de lista: círculo naranja-500 (dossier: 5 pt); sangría 12 pt. */
+  --doc-c-filete-aviso: 2pt; /* Documentación · Filete izquierdo de los avisos, sin fondo: naranja-500 en avisos, neutro-400 en notas informativas; texto a 10 pt del filete. */
+  --doc-c-relleno-codigo: 6pt 10pt; /* Documentación · Relleno del bloque de código (vertical, horizontal) sobre neutro-100. */
+  --doc-c-caja-superior: 66pt; /* Documentación · Inicio de la caja de texto (y 66); termina en y 758 (84 pt de margen inferior). */
+  --doc-c-linea-pie: 786.173pt; /* Documentación · Posición y de la línea de pie de 2 pt naranja-500 (dossier: y 772). */
+  --pres-lienzo: 1920px 1080px; /* 16:9. */
+  --pres-margen-lateral: 136px; /* Margen a cada lado; ancho útil 1648 px. */
+  --pres-ancho-util: 1648px; /* Ancho del contenido. */
+  --pres-titulo-y: 184px; /* Posición vertical del título de diapositiva (una línea). */
+  --pres-contenido-y: 320px; /* Inicio del contenido (56 px bajo el título). */
+  --pres-limite-y: 930px; /* Nada por debajo, salvo la nota y el número de página. */
+  --pres-nota-y: 960px; /* Nota o fuente (984 px en diapositivas de campaña); ancho máximo 1510 px. */
+  --pres-medianil-2: 88px; /* Medianil entre dos columnas (780 px cada una) y texto-imagen. */
+  --pres-medianil-3: 72px; /* Medianil entre tres columnas (métricas). */
+  --pres-medianil-4: 48px; /* Medianil entre cuatro columnas (proceso). */
+  --pres-separacion-titulo: 56px; /* Del título al contenido. */
+  --pres-separacion-parrafo: 32px; /* Entre párrafos. */
+  --pres-separacion-bloque: 24px; /* Dentro de un bloque. */
+  --pres-filete-superior: 8px; /* Filete superior a sangre en acento; en medias imágenes solo sobre la mitad de texto. No lo llevan portada ni foto completa. */
+  --pres-logo: 200px; /* Logotipo arriba a la derecha (x 1659, y 56; 200 × 24,62 px). 260 px en la portada. */
+  --pres-filete-enfasis: 88px; /* Filete de énfasis de la frase destacada (88 × 4 px). */
+  --pres-filete-invitacion: 72px; /* Filete de invitación de la media imagen derecha (72 × 4 px). */
+  --pres-barra-alto: 56px; /* Alto de barra del gráfico (separación 36 px). */
+  --pres-donut: 440px; /* Diámetro del donut (máx. 5 sectores). */
+  --pres-texto-min: 20px; /* Tamaño mínimo de texto (10 pt). */
+  --font-titillium: "Titillium Web", sans-serif;
+  --font-barlow: Barlow, sans-serif;
+  --font-mono: "Roboto Mono", monospace;
+  --text-ui-display: 400 40px/46px var(--font-titillium); /* Display/Hero (escritorio y tableta). Regular; más presencia → más tamaño o Light, nunca Bold. */
+  --text-ui-heading-lg: 600 32px/40px var(--font-titillium); /* Heading/Large. */
+  --text-ui-heading-md: 600 24px/28px var(--font-titillium); /* Heading/Medium. Texto grande a efectos de contraste. */
+  --text-ui-heading-sm: 600 18px/24px var(--font-titillium); /* Heading/Small y cabecera de tabla. Es texto pequeño (exige 4,5:1). */
+  --text-ui-body: 400 16px/24px var(--font-titillium); /* Body/Paragraph. Medida máxima 65ch. Variantes cursiva, SemiBold y Bold solo para énfasis puntual. */
+  --text-ui-link: 600 16px/24px var(--font-titillium); /* Body/Link. Enlace de marca en naranja-700. */
+  --text-ui-tag: 400 14px/20px var(--font-titillium); /* Utility/Tag: texto de etiqueta (caja de 20 px). */
+  --text-ui-caption: 400 14px/20px var(--font-titillium); /* Utility/Caption: pies, ayudas y enlaces del footer. */
+  --text-ui-nav: 400 16px/24px var(--font-titillium); /* Enlace de navegación de cabecera, en MAYÚSCULAS (las aplica el estilo). Regular en reposo, SemiBold (600) cuando está seleccionado. */
+  --text-ui-nav-l1: 600 18px/22px var(--font-titillium); /* Nav/L1 del drawer en tableta (lista inicial). */
+  --text-ui-nav-l2: 700 18px/22px var(--font-titillium); /* Nav/L2 del drawer en escritorio-tableta (cabecera de acordeón). Único Bold de navegación. */
+  --text-ui-nav-l3: 400 16px/20px var(--font-titillium); /* Nav/L3 del drawer (enlace de acordeón). */
+  --text-ui-display-movil: 400 28px/32px var(--font-titillium); /* Display/Hero en móvil (< 768 px). */
+  --text-ui-heading-lg-movil: 600 28px/30px var(--font-titillium); /* Heading/Large en móvil. */
+  --text-ui-heading-md-movil: 600 20px/24px var(--font-titillium); /* Heading/Medium en móvil. */
+  --text-ui-nav-l1-movil: 300 24px/26px var(--font-titillium); /* Nav/L1 del drawer en móvil, MAYÚSCULAS. Único uso de Light en la escala estándar. También el titular de sección del drawer (en Regular). */
+  --text-ui-nav-l2-movil: 600 19px/22px var(--font-titillium); /* Nav/L2 del drawer en móvil: a 19 px SemiBold es texto grande, por eso admite naranja-500 al seleccionarse. */
+  --text-doc-cover-title: 300 72px/80px var(--font-titillium); /* Portada / Título · Light 54/60 pt · color neutro-000. Título del documento (máx. 2 líneas). En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-cover-subtitle: 400 24px/32px var(--font-titillium); /* Portada / Subtítulo · Regular 18/24 pt · color neutro-800. Subtítulo descriptivo. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-cover-client: 600 32px/40px var(--font-titillium); /* Portada / Cliente · SemiBold 24/30 pt · color neutro-000. Nombre del cliente si no hay logo. MAYÚSCULAS (las aplica el estilo). En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-chapter-number: 300 160px/133.33px var(--font-titillium); /* Capítulo / Número · Light 120/100 pt · color naranja-500. Número de apertura de capítulo. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-chapter-title: 400 53.33px/64px var(--font-titillium); /* Capítulo / Título · Regular 40/48 pt · color neutro-800. Título de apertura y eslogan. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-chapter-intro: 400 17.33px/24px var(--font-titillium); /* Capítulo / Entradilla · Regular 13/18 pt · color neutro-800. Párrafo introductorio de la apertura de capítulo. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-h1: 600 32px/40px var(--font-titillium); /* H1 · SemiBold 24/30 pt · color neutro-800. Título de página (lleva filete naranja de 64 pt debajo). En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-h2: 600 21.33px/29.33px var(--font-titillium); /* H2 · SemiBold 16/22 pt · color neutro-800. Subtítulo. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-h3: 600 17.33px/24px var(--font-titillium); /* H3 · SemiBold 13/18 pt · color neutro-800. Subtítulo menor. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-h4: 600 14.67px/21.33px var(--font-titillium); /* H4 · SemiBold 11/16 pt · color neutro-800. Subtítulo mínimo. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-lead: 600 20px/24px var(--font-titillium); /* Entradilla · SemiBold 15/18 pt · color neutro-800. Párrafo introductorio. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-body: 400 14.67px/21.33px var(--font-titillium); /* Cuerpo · Regular 11/16 pt · color neutro-800. Texto corrido. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-quote-large: italic 400 21.33px/29.33px var(--font-titillium); /* Cita destacada · Italic 16/22 pt · color naranja-500. Cita a página o ancho completo. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-quote-column: italic 400 17.33px/24px var(--font-titillium); /* Cita en columna · Italic 13/18 pt · color neutro-800. Cita dentro de una columna. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-quote-block: 400 12px/14.4px var(--font-titillium); /* Cita en bloque · Regular 9/10,8 pt · color neutro-800. Cita textual larga (más de 3–4 líneas), en párrafo aparte, 2 pt menos que el texto y sin comillas (skill ortotipografia-maquetacion §4); sangría izquierda 17 pt. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-quote-author: 400 17.33px/24px var(--font-titillium); /* Firma de cita · Regular 13/18 pt · color naranja-500. Autor o compromiso. MAYÚSCULAS (las aplica el estilo); espaciado +2 pt. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-kpi: 600 42.67px/48px var(--font-titillium); /* KPI · SemiBold 32/36 pt · color naranja-500. Cifra en tarjeta. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-metric: 400 53.33px/56px var(--font-titillium); /* Métrica destacada · Regular 40/42 pt · color naranja-500. Cifra con texto explicativo. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-kpi-special: 600 106.67px/112px var(--font-titillium); /* KPI de página especial · SemiBold 80/84 pt · color naranja-500. Cifra principal a página completa. espaciado -2 pt. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-special-text: 400 32px/40px var(--font-titillium); /* Especial / Texto · Regular 24/30 pt · color neutro-000. Texto secundario de las páginas especiales a página completa (negro sobre fondo gris). En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-kpi-support: 600 24px/29.33px var(--font-titillium); /* Cifra de apoyo · SemiBold 18/22 pt · color naranja-500. Cifras secundarias. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-header: 600 12px/16px var(--font-titillium); /* Cabecera de página · SemiBold 9/12 pt · color naranja-600. Capítulo y sección. MAYÚSCULAS (las aplica el estilo). En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-label: 600 12px/16px var(--font-titillium); /* Etiqueta · SemiBold 9/12 pt · color neutro-500. Metadatos y rótulos. MAYÚSCULAS (las aplica el estilo). En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-footer: 400 12px/16px var(--font-titillium); /* Pie de página · Regular 9/12 pt · color neutro-500. Título del documento y paginación. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-note: italic 400 12px/16px var(--font-titillium); /* Nota, pie de tabla y de imagen · Italic 9/12 pt · color neutro-500. Notas y pies de figura. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-small-text: 400 12px/16px var(--font-titillium); /* Apoyo / Texto pequeño · Regular 9/12 pt · color neutro-800. Texto de las notas al margen (las leyendas de gráficas van en doc-leyenda). En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-table-head: 600 13.33px/16px var(--font-titillium); /* Tabla / Cabecera · SemiBold 10/12 pt · color naranja-600. Fila de encabezado. MAYÚSCULAS (las aplica el estilo); espaciado +3 %. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-table-cell: 400 14.67px/21.33px var(--font-titillium); /* Tabla / Celda · Regular 11/16 pt · color neutro-800. Datos. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-leyenda: 400 12px/16px var(--font-barlow); /* Leyenda de gráfica · Barlow Regular 9/12 pt · color neutro-800. Leyendas de las gráficas (series, sectores, muestras de color) y valores de leyenda. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-diagram-text: 600 12px/16px var(--font-barlow); /* Diagrama / Texto · Barlow SemiBold 9/12 pt · color neutro-800. Etiquetas de nodos, fases e hitos de infografías, rótulos de tarjetas KPI y etiquetas de datos dentro de las gráficas. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-diagram-detail: 400 10.67px/14.67px var(--font-barlow); /* Diagrama / Detalle · Barlow Regular 8/11 pt · color neutro-500. Etiquetas de los ejes y descripciones breves de diagramas e infografías. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-doc-side-band: 600 21.33px/29.33px var(--font-titillium); /* Banda lateral · SemiBold 16/22 pt · color neutro-000. Texto vertical en página con banda. MAYÚSCULAS (las aplica el estilo); espaciado +4 pt. En el documento se mide en pt; el valor en px es solo la equivalencia para pantalla. */
+  --text-pres-cover-title: 300 100px/110px var(--font-titillium); /* Portada / Título · Titillium Web Light 100/110 px en el lienzo de 1920 × 1080 (50 pt en PowerPoint) · color #FFFFFF. */
+  --text-pres-cover-subtitle: 600 48px/50px var(--font-titillium); /* Portada / Subtítulo · Titillium Web SemiBold 48/50 px en el lienzo de 1920 × 1080 (24 pt en PowerPoint) · color #FFFFFF. */
+  --text-pres-cover-date: 400 36px/36px var(--font-titillium); /* Portada / Fecha · Titillium Web Regular 36/36 px en el lienzo de 1920 × 1080 (18 pt en PowerPoint) · color #000000. alineado a la derecha. */
+  --text-pres-slide-title: 300 90px/80px var(--font-titillium); /* Título de diapositiva · Titillium Web Light 90/80 px en el lienzo de 1920 × 1080 (45 pt en PowerPoint) · color pres-acento. máx. 1 línea. */
+  --text-pres-heading-1: 600 54px/62px var(--font-titillium); /* Epígrafe 1 · Titillium Web SemiBold 54/62 px en el lienzo de 1920 × 1080 (27 pt en PowerPoint) · color pres-texto. */
+  --text-pres-heading-2: 600 44px/52px var(--font-titillium); /* Epígrafe 2 · Titillium Web SemiBold 44/52 px en el lienzo de 1920 × 1080 (22 pt en PowerPoint) · color pres-texto. */
+  --text-pres-heading-3: 600 38px/46px var(--font-titillium); /* Epígrafe 3 · Titillium Web SemiBold 38/46 px en el lienzo de 1920 × 1080 (19 pt en PowerPoint) · color pres-texto. */
+  --text-pres-statement: 300 72px/84px var(--font-titillium); /* Mensaje · Titillium Web Light 72/84 px en el lienzo de 1920 × 1080 (36 pt en PowerPoint) · color pres-texto. */
+  --text-pres-body: 400 36px/48px var(--font-barlow); /* Texto · Barlow Regular 36/48 px en el lienzo de 1920 × 1080 (18 pt en PowerPoint) · color pres-texto. */
+  --text-pres-body-small: 400 28px/36px var(--font-barlow); /* Texto pequeño · Barlow Regular 28/36 px en el lienzo de 1920 × 1080 (14 pt en PowerPoint) · color pres-texto. */
+  --text-pres-caption: 400 28px/36px var(--font-barlow); /* Pie de imagen y aclaración · Barlow Regular 28/36 px en el lienzo de 1920 × 1080 (14 pt en PowerPoint) · color pres-texto-2. */
+  --text-pres-kicker: 500 24px/32px var(--font-barlow); /* Etiqueta · Barlow Medium 24/32 px en el lienzo de 1920 × 1080 (12 pt en PowerPoint) · color pres-acento. MAYÚSCULAS (las aplica el estilo). */
+  --text-pres-stage-label: 600 28px/36px var(--font-barlow); /* Etiqueta de etapa · Barlow SemiBold 28/36 px en el lienzo de 1920 × 1080 (14 pt en PowerPoint) · color pres-acento. MAYÚSCULAS (las aplica el estilo). */
+  --text-pres-invite: 500 26px/32px var(--font-barlow); /* Invitación · Barlow Medium 26/32 px en el lienzo de 1920 × 1080 (13 pt en PowerPoint) · color pres-acento. MAYÚSCULAS (las aplica el estilo). */
+  --text-pres-metric: 300 112px/120px var(--font-titillium); /* Cifra · Titillium Web Light 112/120 px en el lienzo de 1920 × 1080 (56 pt en PowerPoint) · color pres-acento. */
+  --text-pres-data-value: 400 36px/48px var(--font-titillium); /* Valor de dato · Titillium Web Regular 36/48 px en el lienzo de 1920 × 1080 (18 pt en PowerPoint) · color pres-texto. */
+  --text-pres-data-label: 400 32px/40px var(--font-barlow); /* Etiqueta de dato · Barlow Regular 32/40 px en el lienzo de 1920 × 1080 (16 pt en PowerPoint) · color pres-texto. */
+  --text-pres-axis: 400 24px/32px var(--font-barlow); /* Eje · Barlow Regular 24/32 px en el lienzo de 1920 × 1080 (12 pt en PowerPoint) · color pres-texto-2. */
+  --text-pres-table-head: 600 38px/48px var(--font-titillium); /* Tabla / Cabecera · Titillium Web SemiBold 38/48 px en el lienzo de 1920 × 1080 (19 pt en PowerPoint) · color pres-acento. */
+  --text-pres-table-cell: 400 36px/48px var(--font-barlow); /* Tabla / Celda · Barlow Regular 36/48 px en el lienzo de 1920 × 1080 (18 pt en PowerPoint) · color pres-texto. */
+  --text-pres-campaign-xl: 600 172px/178px var(--font-titillium); /* Titular / Frase destacada · Titillium Web SemiBold 172/178 px en el lienzo de 1920 × 1080 (86 pt en PowerPoint) · color pres-texto. máx. 3 líneas. */
+  --text-pres-campaign-l: 600 160px/160px var(--font-titillium); /* Titular / Portadilla · Titillium Web SemiBold 160/160 px en el lienzo de 1920 × 1080 (80 pt en PowerPoint) · color pres-texto. máx. 3 líneas. */
+  --text-pres-campaign-m: 600 144px/150px var(--font-titillium); /* Titular / Foto completa · Titillium Web SemiBold 144/150 px en el lienzo de 1920 × 1080 (72 pt en PowerPoint) · color #FFFFFF (negro) · text (blanco). máx. 3 líneas. */
+  --text-pres-campaign-s: 600 112px/120px var(--font-titillium); /* Titular / Media imagen · Titillium Web SemiBold 112/120 px en el lienzo de 1920 × 1080 (56 pt en PowerPoint) · color pres-texto. máx. 4 líneas. */
+  --text-pres-standfirst: 400 34px/44px var(--font-barlow); /* Bajada · Barlow Regular 34/44 px en el lienzo de 1920 × 1080 (17 pt en PowerPoint) · color pres-texto. */
+  --text-pres-signature: 400 32px/40px var(--font-barlow); /* Firma · Barlow Regular 32/40 px en el lienzo de 1920 × 1080 (16 pt en PowerPoint) · color pres-texto. */
+  --text-pres-block-number: 300 340px/380px var(--font-titillium); /* Número de bloque · Titillium Web Light 340/380 px en el lienzo de 1920 × 1080 (170 pt en PowerPoint) · color pres-acento. */
+  --text-pres-agenda-number: 300 72px/80px var(--font-titillium); /* Agenda / Número · Titillium Web Light 72/80 px en el lienzo de 1920 × 1080 (36 pt en PowerPoint) · color pres-acento. */
+  --text-pres-note: 400 24px/32px var(--font-barlow); /* Nota o fuente · Barlow Regular 24/32 px en el lienzo de 1920 × 1080 (12 pt en PowerPoint) · color pres-texto-2. */
+  --text-pres-note-campaign: 400 20px/28px var(--font-barlow); /* Nota en diapositivas de campaña · Barlow Regular 20/28 px en el lienzo de 1920 × 1080 (10 pt en PowerPoint) · color pres-texto-2. */
+  --text-pres-page-number: 400 24px/32px var(--font-titillium); /* Número de página · Titillium Web Regular 24/32 px en el lienzo de 1920 × 1080 (12 pt en PowerPoint) · color pres-texto-2. */
+}
+.ui-display {
+  font-family: var(--font-titillium);
+  font-size: 40px;
+  line-height: 46px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ui-heading-lg {
+  font-family: var(--font-titillium);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ui-heading-md {
+  font-family: var(--font-titillium);
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ui-heading-sm {
+  font-family: var(--font-titillium);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ui-body {
+  font-family: var(--font-titillium);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ui-link {
+  font-family: var(--font-titillium);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ui-tag {
+  font-family: var(--font-titillium);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ui-caption {
+  font-family: var(--font-titillium);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ui-nav {
+  font-family: var(--font-titillium);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.ui-nav-l1 {
+  font-family: var(--font-titillium);
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ui-nav-l2 {
+  font-family: var(--font-titillium);
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.ui-nav-l3 {
+  font-family: var(--font-titillium);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ui-display-movil {
+  font-family: var(--font-titillium);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ui-heading-lg-movil {
+  font-family: var(--font-titillium);
+  font-size: 28px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ui-heading-md-movil {
+  font-family: var(--font-titillium);
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ui-nav-l1-movil {
+  font-family: var(--font-titillium);
+  font-size: 24px;
+  line-height: 26px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.ui-nav-l2-movil {
+  font-family: var(--font-titillium);
+  font-size: 19px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-cover-title {
+  font-family: var(--font-titillium);
+  font-size: 72px;
+  line-height: 80px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.doc-cover-subtitle {
+  font-family: var(--font-titillium);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-cover-client {
+  font-family: var(--font-titillium);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-chapter-number {
+  font-family: var(--font-titillium);
+  font-size: 160px;
+  line-height: 133.33px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.doc-chapter-title {
+  font-family: var(--font-titillium);
+  font-size: 53.33px;
+  line-height: 64px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-chapter-intro {
+  font-family: var(--font-titillium);
+  font-size: 17.33px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-h1 {
+  font-family: var(--font-titillium);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-h2 {
+  font-family: var(--font-titillium);
+  font-size: 21.33px;
+  line-height: 29.33px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-h3 {
+  font-family: var(--font-titillium);
+  font-size: 17.33px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-h4 {
+  font-family: var(--font-titillium);
+  font-size: 14.67px;
+  line-height: 21.33px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-lead {
+  font-family: var(--font-titillium);
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-body {
+  font-family: var(--font-titillium);
+  font-size: 14.67px;
+  line-height: 21.33px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-quote-large {
+  font-family: var(--font-titillium);
+  font-size: 21.33px;
+  line-height: 29.33px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.doc-quote-column {
+  font-family: var(--font-titillium);
+  font-size: 17.33px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.doc-quote-block {
+  font-family: var(--font-titillium);
+  font-size: 12px;
+  line-height: 14.4px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-quote-author {
+  font-family: var(--font-titillium);
+  font-size: 17.33px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 2.67px;
+}
+.doc-kpi {
+  font-family: var(--font-titillium);
+  font-size: 42.67px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-metric {
+  font-family: var(--font-titillium);
+  font-size: 53.33px;
+  line-height: 56px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-kpi-special {
+  font-family: var(--font-titillium);
+  font-size: 106.67px;
+  line-height: 112px;
+  font-weight: 600;
+  letter-spacing: -2.67px;
+}
+.doc-special-text {
+  font-family: var(--font-titillium);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-kpi-support {
+  font-family: var(--font-titillium);
+  font-size: 24px;
+  line-height: 29.33px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-header {
+  font-family: var(--font-titillium);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-label {
+  font-family: var(--font-titillium);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-footer {
+  font-family: var(--font-titillium);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-note {
+  font-family: var(--font-titillium);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.doc-small-text {
+  font-family: var(--font-titillium);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-table-head {
+  font-family: var(--font-titillium);
+  font-size: 13.33px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.doc-table-cell {
+  font-family: var(--font-titillium);
+  font-size: 14.67px;
+  line-height: 21.33px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-leyenda {
+  font-family: var(--font-barlow);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-diagram-text {
+  font-family: var(--font-barlow);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.doc-diagram-detail {
+  font-family: var(--font-barlow);
+  font-size: 10.67px;
+  line-height: 14.67px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.doc-side-band {
+  font-family: var(--font-titillium);
+  font-size: 21.33px;
+  line-height: 29.33px;
+  font-weight: 600;
+  letter-spacing: 5.33px;
+}
+.pres-cover-title {
+  font-family: var(--font-titillium);
+  font-size: 100px;
+  line-height: 110px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.pres-cover-subtitle {
+  font-family: var(--font-titillium);
+  font-size: 48px;
+  line-height: 50px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-cover-date {
+  font-family: var(--font-titillium);
+  font-size: 36px;
+  line-height: 36px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-slide-title {
+  font-family: var(--font-titillium);
+  font-size: 90px;
+  line-height: 80px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.pres-heading-1 {
+  font-family: var(--font-titillium);
+  font-size: 54px;
+  line-height: 62px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-heading-2 {
+  font-family: var(--font-titillium);
+  font-size: 44px;
+  line-height: 52px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-heading-3 {
+  font-family: var(--font-titillium);
+  font-size: 38px;
+  line-height: 46px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-statement {
+  font-family: var(--font-titillium);
+  font-size: 72px;
+  line-height: 84px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.pres-body {
+  font-family: var(--font-barlow);
+  font-size: 36px;
+  line-height: 48px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-body-small {
+  font-family: var(--font-barlow);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-caption {
+  font-family: var(--font-barlow);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-kicker {
+  font-family: var(--font-barlow);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.pres-stage-label {
+  font-family: var(--font-barlow);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-invite {
+  font-family: var(--font-barlow);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.pres-metric {
+  font-family: var(--font-titillium);
+  font-size: 112px;
+  line-height: 120px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.pres-data-value {
+  font-family: var(--font-titillium);
+  font-size: 36px;
+  line-height: 48px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-data-label {
+  font-family: var(--font-barlow);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-axis {
+  font-family: var(--font-barlow);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-table-head {
+  font-family: var(--font-titillium);
+  font-size: 38px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-table-cell {
+  font-family: var(--font-barlow);
+  font-size: 36px;
+  line-height: 48px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-campaign-xl {
+  font-family: var(--font-titillium);
+  font-size: 172px;
+  line-height: 178px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-campaign-l {
+  font-family: var(--font-titillium);
+  font-size: 160px;
+  line-height: 160px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-campaign-m {
+  font-family: var(--font-titillium);
+  font-size: 144px;
+  line-height: 150px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-campaign-s {
+  font-family: var(--font-titillium);
+  font-size: 112px;
+  line-height: 120px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pres-standfirst {
+  font-family: var(--font-barlow);
+  font-size: 34px;
+  line-height: 44px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-signature {
+  font-family: var(--font-barlow);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-block-number {
+  font-family: var(--font-titillium);
+  font-size: 340px;
+  line-height: 380px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.pres-agenda-number {
+  font-family: var(--font-titillium);
+  font-size: 72px;
+  line-height: 80px;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+.pres-note {
+  font-family: var(--font-barlow);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-note-campaign {
+  font-family: var(--font-barlow);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pres-page-number {
+  font-family: var(--font-titillium);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

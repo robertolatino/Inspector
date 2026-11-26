@@ -1,10 +1,17 @@
 'use client';
 
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { PLATAFORMAS_LISTA } from '@/lib/plataformas';
 import type { PlataformaId } from '@/lib/types';
-import { Aviso } from './Aviso';
+import { AvisoError } from './ui/Aviso';
+import { Boton } from './ui/Boton';
+import { CampoTexto } from './ui/Campo';
+import { Modal } from './ui/Modal';
+import { Segmentado } from './ui/Segmentado';
+
+const OPCIONES_PLATAFORMA = PLATAFORMAS_LISTA.map((p) => ({ valor: p.id, texto: p.nombre }));
 
 /**
  * Formulario de acceso. El servidor comprueba las credenciales contra el
@@ -56,117 +63,80 @@ export function LoginForm() {
   const puedeEnviar = usuario.trim() !== '' && contrasena !== '' && !entrando;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+    <main className="ev-fondo-neutro flex min-h-screen items-center justify-center bg-neutro-100 px-4 py-10">
       <form
-        className="bg-white p-10 rounded-lg shadow-md max-w-md w-full border border-slate-200"
+        className="ev-tarjeta ev-tarjeta--blanca ev-tarjeta--amplia w-full max-w-[560px]"
         onSubmit={(e) => {
           e.preventDefault();
           if (puedeEnviar) acceder();
         }}
       >
-        <div className="flex justify-center mb-6">
-          <div className="bg-[#2a40b3] text-white p-3 rounded-xl font-bold text-2xl">EDV</div>
+        <span className="ev-logo">
+          <Image src="/marca/Edelvives_naranja.png" alt="Edelvives" width={157} height={20} unoptimized priority />
+        </span>
+
+        <h1 className="ev-titular-seccion mt-8">Inspector</h1>
+        <p className="mt-4 text-neutro-500">Entra con tus credenciales del backoffice.</p>
+
+        <div className="mt-8 flex flex-col gap-6">
+          <AvisoError mensaje={error} />
+
+          <Segmentado
+            id="plataforma"
+            etiqueta="Plataforma"
+            opciones={OPCIONES_PLATAFORMA}
+            valor={plataforma}
+            onChange={setPlataforma}
+            disabled={entrando}
+          />
+
+          <CampoTexto
+            id="usuario"
+            label="Usuario"
+            type="email"
+            autoComplete="username"
+            placeholder="correo@edelvives.es"
+            value={usuario}
+            onChange={(e) => setUsuario(e.target.value)}
+            disabled={entrando}
+          />
+
+          <CampoTexto
+            id="contrasena"
+            label="Contraseña"
+            type="password"
+            autoComplete="current-password"
+            value={contrasena}
+            onChange={(e) => setContrasena(e.target.value)}
+            disabled={entrando}
+          />
         </div>
-        <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">Inspector</h1>
-        <p className="text-sm text-center text-slate-500 mb-8">
-          Inicia sesión con tus credenciales del backoffice
-        </p>
 
-        <Aviso mensaje={error} />
-
-        {sesionActiva ? (
-          <div className="p-4 mb-6 bg-amber-50 text-amber-800 rounded-lg border border-amber-200 text-sm space-y-3">
-            <p className="font-medium">Ya tienes una sesión abierta con esta cuenta</p>
-            <p>
-              Por ejemplo, en el backoffice. Solo se permite una a la vez: si continúas, esa otra sesión se cerrará.
-              Al salir de Inspector podrás volver a entrar en el backoffice.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setSesionActiva(false)}
-                className="px-3 py-1.5 rounded-md border border-amber-300 hover:bg-amber-100"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={() => acceder(true)}
-                className="px-3 py-1.5 rounded-md bg-amber-600 text-white hover:bg-amber-700"
-              >
-                Continuar y cerrar la otra sesión
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="plataforma" className="block text-sm font-medium text-slate-700 mb-1">
-              Plataforma
-            </label>
-            <select
-              id="plataforma"
-              className="w-full p-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2a40b3]"
-              value={plataforma}
-              onChange={(e) => setPlataforma(e.target.value as PlataformaId)}
-              disabled={entrando}
-            >
-              {PLATAFORMAS_LISTA.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="usuario" className="block text-sm font-medium text-slate-700 mb-1">
-              Usuario
-            </label>
-            <input
-              id="usuario"
-              type="email"
-              autoComplete="username"
-              placeholder="correo@edelvives.es"
-              className="w-full p-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2a40b3]"
-              value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
-              disabled={entrando}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="contrasena" className="block text-sm font-medium text-slate-700 mb-1">
-              Contraseña
-            </label>
-            <input
-              id="contrasena"
-              type="password"
-              autoComplete="current-password"
-              className="w-full p-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2a40b3]"
-              value={contrasena}
-              onChange={(e) => setContrasena(e.target.value)}
-              disabled={entrando}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full bg-[#2a40b3] hover:bg-[#1e2e85] text-white font-medium py-2 px-4 rounded-md transition-colors mt-4 disabled:bg-slate-400 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-            disabled={!puedeEnviar}
-          >
-            {entrando ? (
-              <>
-                <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                <span>Comprobando credenciales...</span>
-              </>
-            ) : (
-              <span>Acceder</span>
-            )}
-          </button>
+        <div className="ev-form__acciones">
+          <Boton type="submit" variante="primario" className="ml-auto" disabled={!puedeEnviar}>
+            {entrando ? 'Comprobando credenciales…' : 'Iniciar sesión'}
+          </Boton>
         </div>
       </form>
+
+      <Modal
+        abierto={sesionActiva}
+        titulo="Ya tienes una sesión abierta con esta cuenta"
+        onCerrar={() => setSesionActiva(false)}
+        acciones={
+          <>
+            <Boton onClick={() => setSesionActiva(false)}>Cancelar</Boton>
+            <Boton variante="primario" onClick={() => acceder(true)}>
+              Cerrar la otra sesión y entrar
+            </Boton>
+          </>
+        }
+      >
+        <p>
+          Por ejemplo, en el backoffice. Solo se permite una a la vez: si continúas, esa otra sesión se cerrará. Al
+          salir de Inspector podrás volver a entrar en el backoffice.
+        </p>
+      </Modal>
     </main>
   );
 }

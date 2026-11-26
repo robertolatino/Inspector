@@ -1,6 +1,7 @@
 'use client';
 
 import type { ModoExtraccion, OpcionesExtraccion } from '@/lib/types';
+import { GrupoOpciones, Opcion } from './ui/Opciones';
 
 const MODOS: { id: ModoExtraccion; titulo: string; detalle: string }[] = [
   {
@@ -26,65 +27,39 @@ export function PanelOpciones({
   deshabilitado?: boolean;
 }) {
   return (
-    <fieldset disabled={deshabilitado} className="space-y-3 disabled:opacity-60">
-      <legend className="block text-sm font-medium text-slate-700 mb-2">Qué extraer</legend>
-
-      <div className="grid gap-2 sm:grid-cols-2">
+    <div className="flex flex-col gap-6">
+      <GrupoOpciones titulo="Qué extraer" disabled={deshabilitado}>
         {MODOS.map((m) => (
-          <label
+          <Opcion
             key={m.id}
-            className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors ${
-              opciones.modo === m.id ? 'border-[#2a40b3] bg-[#2a40b3]/5' : 'border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <input
-              type="radio"
-              name="modo"
-              className="mt-1 accent-[#2a40b3]"
-              checked={opciones.modo === m.id}
-              onChange={() => onChange({ ...opciones, modo: m.id })}
-            />
-            <span>
-              <span className="block text-sm font-medium text-slate-800">{m.titulo}</span>
-              <span className="block text-xs text-slate-500">{m.detalle}</span>
-            </span>
-          </label>
+            tipo="radio"
+            name="modo"
+            texto={m.titulo}
+            detalle={m.detalle}
+            checked={opciones.modo === m.id}
+            onChange={() => onChange({ ...opciones, modo: m.id })}
+          />
         ))}
-      </div>
+      </GrupoOpciones>
 
       {opciones.modo === 'completo' ? (
-        <div className="space-y-2 pl-1">
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              className="mt-0.5 accent-[#2a40b3]"
-              checked={opciones.incluirImagenes}
-              onChange={(e) => onChange({ ...opciones, incluirImagenes: e.target.checked })}
-            />
-            <span>
-              Incluir las imágenes de las actividades
-              <span className="block text-xs text-slate-500">
-                En &ldquo;Completar imagen&rdquo; y &ldquo;Selecciona para descubrir&rdquo;, con los huecos numerados
-                dibujados encima.
-              </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              className="mt-0.5 accent-[#2a40b3]"
-              checked={opciones.capturaReal}
-              onChange={(e) => onChange({ ...opciones, capturaReal: e.target.checked })}
-            />
-            <span>
-              Incluir la vista previa como imagen
-              <span className="block text-xs text-slate-500">
-                Pintada con el propio motor de la plataforma, igual que en el backoffice, sin abrirlo.
-              </span>
-            </span>
-          </label>
-        </div>
+        <GrupoOpciones titulo="Incluir también" disabled={deshabilitado}>
+          <Opcion
+            tipo="casilla"
+            texto="Las imágenes de las actividades"
+            detalle="En «Completar imagen» y «Selecciona para descubrir», con los huecos numerados dibujados encima."
+            checked={opciones.incluirImagenes}
+            onChange={(e) => onChange({ ...opciones, incluirImagenes: e.target.checked })}
+          />
+          <Opcion
+            tipo="casilla"
+            texto="La vista previa como imagen"
+            detalle="Pintada con el propio motor de la plataforma, igual que en el backoffice, sin abrirlo."
+            checked={opciones.capturaReal}
+            onChange={(e) => onChange({ ...opciones, capturaReal: e.target.checked })}
+          />
+        </GrupoOpciones>
       ) : null}
-    </fieldset>
+    </div>
   );
 }

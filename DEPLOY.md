@@ -72,6 +72,7 @@ Van en `.env`, que nunca se versiona ni entra en la imagen.
 | Variable | Obligatoria | Qué hace |
 | --- | --- | --- |
 | `SESSION_SECRET` | **Sí** | Clave con la que se cifra la cookie de sesión (AES-256-GCM). Mínimo 32 caracteres. Si falta, el login falla y el motivo queda en el registro. Cambiarla cierra todas las sesiones abiertas. |
+| `INSPECTOR_PUERTO` | No (8080) | Puerto del servidor por el que se entra (`http://<IP>:<puerto>`). Lo usa `compose.yaml`; dentro del contenedor siempre es 8080. |
 | `COOKIE_SECURE` | Ya la fija `compose.yaml` | `false` para entrar por HTTP. Si algún día se sirve por HTTPS, quítala de `compose.yaml`. |
 | `ANTHROPIC_API_KEY` | Para el Análisis IA | Clave de la API de Claude ([platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)); se factura aparte de claude.ai. Sin ella, la pestaña solo estima el coste. Conviene darle a Inspector su propio *workspace* con límite de gasto mensual. |
 | `IA_MODELO` | No (`claude-opus-5-5`) | Modelo de la revisión. Los precios con los que se calcula el coste están en `lib/ia/precios.ts`. |

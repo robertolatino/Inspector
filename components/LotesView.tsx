@@ -13,12 +13,15 @@ import {
   type OpcionesExtraccion,
   type ResultadoLibro,
 } from '@/lib/types';
-import { Aviso, Reposo } from './Aviso';
 import { ListaResultados } from './ListaResultados';
 import { PanelOpciones } from './PanelOpciones';
-import { Terminal } from './Terminal';
+import { Registro } from './Registro';
+import { Aviso, AvisoError, Vacio } from './ui/Aviso';
+import { Boton } from './ui/Boton';
+import { AreaTexto } from './ui/Campo';
+import { cifra, Progreso } from './ui/Indicadores';
 
-interface Progreso {
+interface Avance {
   tanda: number;
   tandas: number;
   hechos: number;
@@ -40,7 +43,7 @@ export function LotesView() {
   const { libros, anadir, limpiar } = useLibrosGuardados('lote');
   const { logs, error, ejecutar, cancelar, anotar, vaciarLogs } = useNdjsonStream<FinTanda, ResultadoLibro>();
   const [enCurso, setEnCurso] = useState(false);
-  const [progreso, setProgreso] = useState<Progreso | null>(null);
+  const [avance, setAvance] = useState<Avance | null>(null);
   const [pendientes, setPendientes] = useState<string[]>([]);
   const canceladoRef = useRef(false);
 
@@ -68,7 +71,7 @@ export function LotesView() {
         tanda++;
         const enviados = siguienteTanda(cola, CODIGOS_POR_TANDA);
         const tandas = tanda - 1 + numeroDeTandas(cola.length, CODIGOS_POR_TANDA);
-        setProgreso({ tanda, tandas, hechos, total });
+        setAvance({ tanda, tandas, hechos, total });
         if (tandas > 1) anotar(`══════ Tanda ${tanda} de ${tandas}: ${enviados.length} códigos ══════`);
 
         const fin = await ejecutar(
@@ -77,7 +80,7 @@ export function LotesView() {
           (resultado) => {
             hechos++;
             terminados.add(resultado.codigo.toLocaleUpperCase('es'));
-            setProgreso((p) => (p ? { ...p, hechos } : p));
+            setAvance((p) => (p ? { ...p, hechos } : p));
             conversiones = conversiones.then(async () => anadir(await aDescargable(resultado)));
           },
           { conservarLogs: true },
@@ -93,7 +96,7 @@ export function LotesView() {
     } finally {
       await conversiones;
       setPendientes(sinProcesar(cola, terminados));
-      setProgreso(null);
+      setAvance(null);
       setEnCurso(false);
     }
   };
@@ -103,102 +106,69 @@ export function LotesView() {
     cancelar();
   };
 
+  const recuento =
+    (validos.length === 1 ? '1 código' : `${cifra(validos.length)} códigos`) +
+    (tandasPrevistas > 1 ? `, en ${tandasPrevistas} tandas de hasta ${CODIGOS_POR_TANDA}` : '');
+
   return (
-    <div className="w-full bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-6">
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div>
-          <label htmlFor="codigos" className="block text-sm font-medium text-slate-700 mb-1">
-            Códigos padre
-          </label>
-          <textarea
-            id="codigos"
-            rows={7}
-            placeholder={'Uno por línea (o separados por comas). Por ejemplo:\n199390_LLENCAT\nENTRE_L1_LET_CQU'}
-            className="w-full p-2 font-mono text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#2a40b3] disabled:bg-slate-50"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            disabled={enCurso}
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            {validos.length === 1 ? '1 código' : `${validos.length} códigos`}
-            {tandasPrevistas > 1 ? ` (se procesarán en ${tandasPrevistas} tandas de hasta ${CODIGOS_POR_TANDA})` : ''}. Cada
-            uno da un Word con todas las actividades cuyo código empieza por él.
-          </p>
-          {invalidos.length ? (
-            <p className="mt-1 text-xs text-red-600">
-              Códigos no válidos (solo letras, números, &ldquo;_&rdquo;, &ldquo;-&rdquo; y &ldquo;.&rdquo;):{' '}
-              {invalidos.slice(0, 5).join(', ')}
-            </p>
-          ) : null}
-        </div>
+    <div className="flex flex-col gap-8">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <AreaTexto
+          id="codigos"
+          label="Códigos padre"
+          ayuda="Uno por línea o separados por comas. Cada uno da un Word con todas las actividades cuyo código empieza por él."
+          rows={7}
+          placeholder={'199390_LLENCAT\nENTRE_L1_LET_CQU'}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          disabled={enCurso}
+          error={
+            invalidos.length
+              ? `Solo se admiten letras, números, «_», «-» y «.». Revisa: ${invalidos.slice(0, 5).join(', ')}`
+              : undefined
+          }
+        />
 
         <PanelOpciones opciones={opciones} onChange={setOpciones} deshabilitado={enCurso} />
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {progreso ? (
-          <span className="mr-auto text-sm text-slate-600">
-            {progreso.tandas > 1 ? `Tanda ${progreso.tanda} de ${progreso.tandas} · ` : ''}
-            {progreso.hechos} de {progreso.total} libros
-          </span>
-        ) : null}
-        {enCurso ? (
-          <button
-            onClick={parar}
-            className="border border-slate-300 text-slate-700 px-6 py-2 rounded-md font-medium hover:bg-slate-50 transition-colors"
-          >
-            Cancelar
-          </button>
-        ) : null}
-        <button
-          onClick={() => procesar(validos, true)}
-          disabled={!puedeExtraer}
-          className="bg-[#2a40b3] text-white px-6 py-2 rounded-md font-medium hover:bg-[#1e2e85] transition-colors disabled:bg-slate-400 disabled:cursor-not-allowed flex items-center gap-2"
-        >
-          {enCurso ? (
-            <>
-              <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-              <span>Extrayendo...</span>
-            </>
-          ) : (
-            <span>Extraer {validos.length > 1 ? `${validos.length} libros` : ''}</span>
-          )}
-        </button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Boton variante="primario" onClick={() => procesar(validos, true)} disabled={!puedeExtraer}>
+          {enCurso ? 'Extrayendo…' : validos.length > 1 ? `Extraer ${cifra(validos.length)} libros` : 'Extraer'}
+        </Boton>
+        {enCurso ? <Boton onClick={parar}>Cancelar</Boton> : null}
+        {!enCurso && validos.length ? <span className="text-sm text-neutro-500">{recuento}</span> : null}
       </div>
 
-      {progreso ? (
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-          <div
-            className="h-full bg-[#2a40b3] transition-all"
-            style={{ width: `${Math.round((progreso.hechos / Math.max(1, progreso.total)) * 100)}%` }}
-          />
-        </div>
+      {avance ? (
+        <Progreso
+          titulo="Extrayendo libros"
+          valor={(avance.hechos / Math.max(1, avance.total)) * 100}
+          texto={`${avance.tandas > 1 ? `Tanda ${avance.tanda} de ${avance.tandas} · ` : ''}${cifra(avance.hechos)} de ${cifra(avance.total)} libros`}
+        />
       ) : null}
 
-      <Aviso mensaje={error} />
+      <AvisoError mensaje={error} />
 
       {!enCurso && pendientes.length ? (
-        <div className="p-4 bg-amber-50 text-amber-800 rounded-lg border border-amber-200 text-sm flex flex-wrap items-center justify-between gap-3">
-          <span>
-            Han quedado {pendientes.length} códigos sin procesar (el lote se interrumpió). Los Word ya generados se
-            conservan.
-          </span>
-          <button
-            onClick={() => procesar(pendientes, false)}
-            className="px-4 py-2 rounded-md bg-amber-600 text-white font-medium hover:bg-amber-700"
-          >
-            Continuar con los {pendientes.length} pendientes
-          </button>
-        </div>
+        <Aviso
+          estado="aviso"
+          titulo={`Han quedado ${cifra(pendientes.length)} códigos sin procesar`}
+          acciones={
+            <Boton onClick={() => procesar(pendientes, false)}>Continuar con los {cifra(pendientes.length)} pendientes</Boton>
+          }
+        >
+          El lote se interrumpió. Los Word ya generados se conservan.
+        </Aviso>
       ) : null}
-
-      {enCurso || logs.length ? <Terminal logs={logs} activa={enCurso} /> : null}
 
       {libros.length ? (
         <ListaResultados libros={libros} nombreZip="Inspector_lote.zip" onLimpiar={limpiar} enCurso={enCurso} />
       ) : !enCurso && !logs.length ? (
-        <Reposo texto="Introduce uno o varios códigos padre para empezar" />
+        <Vacio titulo="Aún no hay libros extraídos" texto="Introduce uno o varios códigos padre y pulsa Extraer." />
       ) : null}
+
+      {enCurso || logs.length ? <Registro logs={logs} activa={enCurso} /> : null}
     </div>
   );
 }
