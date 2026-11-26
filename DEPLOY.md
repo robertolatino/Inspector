@@ -72,6 +72,15 @@ Activa el autodespliegue (siguiente apartado) con `crontab -e` y esta línea:
 * * * * * $HOME/inspector-edv/scripts/autodespliegue.sh >> $HOME/autodespliegue.log 2>&1
 ```
 
+### Con Portainer (servidor de pruebas)
+
+*Stacks → Add stack → Repository*, con la URL del repositorio, referencia
+`refs/heads/main` y *Compose path* `compose.yaml`. Las variables del apartado 5
+van en *Environment variables* del stack (al menos `SESSION_SECRET`, y
+`INSPECTOR_PUERTO` si el 8080 está ocupado): Portainer las escribe en
+`stack.env`, que `compose.yaml` lee igual que `.env`. Para que se actualice con
+cada push, activa *GitOps updates* en modo *Polling*.
+
 ## 3. Autodespliegue
 
 Cada push a `main` se despliega solo. Cron lanza cada minuto

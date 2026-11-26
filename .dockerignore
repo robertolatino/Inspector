@@ -5,6 +5,7 @@ build
 coverage
 .git
 .env*
+stack.env
 .claude
 .claudeignore
 tests

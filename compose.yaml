@@ -10,7 +10,14 @@ services:
     restart: unless-stopped
     # Recoge los procesos de Chromium que terminan; sin esto quedan como zombis.
     init: true
-    env_file: .env
+    # Secretos y ajustes (DEPLOY.md, apartado 5). En el servidor interno van en
+    # .env; en Portainer, en las variables de entorno del stack, que Portainer
+    # escribe en stack.env. Sin SESSION_SECRET el login falla y lo dice el registro.
+    env_file:
+      - path: .env
+        required: false
+      - path: stack.env
+        required: false
     environment:
       # Se entra por http://IP:8080, sin certificado: la cookie de sesión no puede
       # exigir HTTPS o el navegador la descarta. Quítalo si se sirve por HTTPS.
